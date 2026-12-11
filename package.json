@@ -1,6 +1,6 @@
 {
   "name": "@agentspaces/a2ui-react",
-  "version": "0.6.0",
+  "version": "0.8.0",
   "description": "The open React renderer of the AgentSpaces A2UI catalogs agentspaces-viz, agentspaces-widgets and agentspaces-geo, with the open custom elements it wraps (the panel split), the look and feel as CSS variables, and the dataviz method for every chart",
   "license": "Apache-2.0",
   "author": "Bad Monkey, Inc. <oss@badmonkey.ai> (https://badmonkey.ai)",
@@ -12,7 +12,19 @@
   "bugs": {
     "url": "https://github.com/badmonkeyai/agentspaces-a2ui-react/issues"
   },
-  "keywords": ["a2ui", "agentspaces", "react", "renderer", "web-components", "custom-elements", "dataviz", "charts", "maps", "agents", "generative-ui"],
+  "keywords": [
+    "a2ui",
+    "agentspaces",
+    "react",
+    "renderer",
+    "web-components",
+    "custom-elements",
+    "dataviz",
+    "charts",
+    "maps",
+    "agents",
+    "generative-ui"
+  ],
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/types/src/index.d.ts",
@@ -28,7 +40,17 @@
     "./style.css": "./dist/a2ui-react.css",
     "./package.json": "./package.json"
   },
-  "files": ["dist", "!dist/axe.json", "!dist/size.json", "!dist/perf.json", "src", "README.md", "CHANGELOG.md", "LICENSE", "NOTICE"],
+  "files": [
+    "dist",
+    "!dist/axe.json",
+    "!dist/size.json",
+    "!dist/perf.json",
+    "src",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "NOTICE"
+  ],
   "publishConfig": {
     "access": "public"
   },
@@ -56,11 +78,21 @@
     "maplibre-gl": "^6.16.0"
   },
   "peerDependenciesMeta": {
-    "@deck.gl/aggregation-layers": { "optional": true },
-    "@deck.gl/core": { "optional": true },
-    "@deck.gl/layers": { "optional": true },
-    "@deck.gl/mapbox": { "optional": true },
-    "maplibre-gl": { "optional": true }
+    "@deck.gl/aggregation-layers": {
+      "optional": true
+    },
+    "@deck.gl/core": {
+      "optional": true
+    },
+    "@deck.gl/layers": {
+      "optional": true
+    },
+    "@deck.gl/mapbox": {
+      "optional": true
+    },
+    "maplibre-gl": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@a2ui/react": "0.16.1",

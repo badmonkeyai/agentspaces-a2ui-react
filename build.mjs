@@ -8,16 +8,20 @@
 import { build } from 'esbuild';
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
+import { noElk } from './tools/no-elk.mjs';
 
 mkdirSync('dist', { recursive: true });
 const version = JSON.parse(readFileSync('package.json', 'utf8')).version;
 const banner = { js: `/* @agentspaces/a2ui-react ${version}, Apache-2.0; built by build.mjs. */` };
 const common = { bundle: true, format: 'esm', target: 'es2022', platform: 'browser', jsx: 'automatic', logLevel: 'warning', banner, legalComments: 'none',
   define: { 'process.env.NODE_ENV': '"production"' }, minify: true, sourcemap: false };
-const peers = ['react', 'react-dom', 'react/jsx-runtime', 'react-dom/client', '@a2ui/react', '@a2ui/react/*', '@a2ui/web_core', '@a2ui/web_core/*', 'markdown-it', 'markdown-it/*', 'zod', 'maplibre-gl', '@deck.gl/*'];
+const peers = ['react', 'react-dom', 'react/jsx-runtime', 'react-dom/client', '@a2ui/react', '@a2ui/react/*', '@a2ui/web_core', '@a2ui/web_core/*', 'markdown-it', 'markdown-it/*', 'zod', 'maplibre-gl', '@deck.gl/*',
+  // the blocks' libraries are the page's, each loaded the first time a block asks for it
+  'mermaid', 'highlight.js', 'highlight.js/*', 'dompurify'];
+
 await build({ ...common, entryPoints: ['src/index.ts'], outdir: 'dist', splitting: true, chunkNames: 'chunks/[name]-[hash]', external: peers });
 await build({ ...common, entryPoints: { elements: 'src/elements/index.ts' }, outdir: 'dist' });
-await build({ ...common, entryPoints: { gallery: 'src/gallery/main.tsx' }, outdir: 'dist', splitting: true, chunkNames: 'chunks/[name]-[hash]', external: [] });
+await build({ ...common, entryPoints: { gallery: 'src/gallery/main.tsx' }, outdir: 'dist', splitting: true, chunkNames: 'chunks/[name]-[hash]', external: [], plugins: [noElk] });
 // MapLibre makes its workers from `maplibre-gl-worker.mjs` resolved against its own module URL, the gallery's map
 // chunk, so the file sits in dist/chunks (without it the gallery's maps load no tiles)
 copyFileSync('node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs', 'dist/chunks/maplibre-gl-worker.mjs');

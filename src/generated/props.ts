@@ -384,6 +384,9 @@ export interface ChatProps {
   attach?: boolean;   // a person attaches files: dropped on the chat, picked, or sent from a FileTree's Ask about
   format?: "text/plain" | "text/markdown";   // how an answer without its own format reads; an answer of text/markdown always draws as safe Markdown
   controls?: Array<"copy" | "retry" | "stop" | "feedback">;   // the controls under an answer: copy its text, retry (a new line in reply to the same question), stop (the chat.stop action), feedback (two icon buttons, thumbs up Helpful and thumbs down Not helpful, each with its pressed state: the chat.feedback action with up or down, sent again only when the person changes the choice, which the chat keeps per line for the page's life)
+  blocks?: Array<"code" | "mermaid" | "deps" | "graph" | "chart" | "csv" | "table" | "image">;   // the fence languages of an answer's Markdown this chat draws with the agentspaces-blocks catalog's components (code highlights every other language); image draws a Markdown image whose address is file:<id> from the rows at files, through the page's file source; a remote image stays its words with its address; every other block draws as code
+  select?: string;   // a data model path where an answer's Details button writes the id of the line it answers (a second press writes null); a path under /_page/ reaches every surface of the page, so the details beside the chat follow the chosen answer
+  scoped?: boolean;   // the host carries only the rows of the conversation the person chose, in threads under the key ({key}:...:{conversation}); every row is drawn, each line from a person is the viewer's, and a sent line names the key, which the host files in the chosen conversation
   max?: number;   // the newest lines drawn
   preview?: string;   // the id of a FilePreview a citation chip opens its file in
   writeAction?: string;   // the action a sent line dispatches with {type: ChatMessage, entry}; a visitor's secret rides only with the page's write action
@@ -424,6 +427,23 @@ export interface FilePreviewProps {
   maxBytes?: number;   // the largest file previewed, at most 16 MiB
   csvRows?: number;   // the rows of a CSV drawn
   kinds?: Array<"text/plain" | "text/markdown" | "text/csv" | "image/png" | "image/jpeg" | "application/pdf">;   // the media types drawn; every other draws as text when it is text, else offers Download
+  "@catalogId"?: string;
+  "@accessibility"?: unknown;
+  "@metadata"?: { extensions?: unknown };
+  [extra: string]: unknown;
+}
+
+/** agentspaces-widgets: A person's conversations with one agent as a navigation list (the WAI-ARIA disclosure of a list of links): New chat, a search box over the titles, and each conversation by its title (its first line from a person) and its last activity, newest first, grouped Today and Earlier. It groups the rows it reads by their key, whose last part names the conversation ({key}:...:{conversation}); choosing one, or New chat, dispatches the selectAction with {conversation}. The page keeps the choice for the browser tab and chooses it again when the page opens; a new conversation shows as New chat until its first line arrives. */
+export interface ConversationListProps {
+  id: string;
+  component: "ConversationList";
+  reads?: string;   // the path of the ChatMessage-shaped rows of the person's threads
+  key?: string;   // the conversation key whose threads are listed; rows of other keys are left out
+  label?: string;   // the list's name
+  newLabel?: string;   // the words of the button that starts a conversation
+  search?: boolean;   // a search box that filters the titles
+  max?: number;   // the newest conversations listed
+  selectAction?: string;   // the action a choice dispatches with {conversation}
   "@catalogId"?: string;
   "@accessibility"?: unknown;
   "@metadata"?: { extensions?: unknown };
@@ -514,9 +534,68 @@ export interface LayerMenuProps {
   [extra: string]: unknown;
 }
 
+/** agentspaces-blocks: Code with its syntax highlighted (highlight.js's common languages, loaded the first time a block needs it), a Copy button, and the code as plain text until the highlighter arrives. Past 200 KiB it draws as plain code. */
+export interface CodeBlockProps {
+  id: string;
+  component: "CodeBlock";
+  source?: string;   // the block's text, as an agent writes it in a fenced block
+  lang?: string;   // the language; empty guesses it
+  "@catalogId"?: string;
+  "@accessibility"?: unknown;
+  "@metadata"?: { extensions?: unknown };
+  [extra: string]: unknown;
+}
+
+/** agentspaces-blocks: A Mermaid diagram (flowchart, sequence, state, class, entity-relation, Gantt) at Mermaid's strict security level with no HTML labels and no click handlers, its SVG sanitized before it enters the page, and its source in a disclosure as its text. Past 20 KiB of source or 500 edges, or when the source does not parse, it draws as code with the reason. */
+export interface DiagramProps {
+  id: string;
+  component: "Diagram";
+  source?: string;   // the block's text, as an agent writes it in a fenced block
+  "@catalogId"?: string;
+  "@accessibility"?: unknown;
+  "@metadata"?: { extensions?: unknown };
+  [extra: string]: unknown;
+}
+
+/** agentspaces-blocks: A graph of what depends on what, one column per depth: either lines "a -> b" (a comma list on either side, an optional ": label") or JSON {nodes: [{id, label}], edges: [{from, to, label}]}; with the edges as a list for a screen reader. Past 2,000 nodes, or a source that does not read, it draws as code with the reason. */
+export interface DependencyGraphProps {
+  id: string;
+  component: "DependencyGraph";
+  source?: string;   // the block's text, as an agent writes it in a fenced block
+  format?: "deps" | "graph";   // deps lines, or graph JSON
+  "@catalogId"?: string;
+  "@accessibility"?: unknown;
+  "@metadata"?: { extensions?: unknown };
+  [extra: string]: unknown;
+}
+
+/** agentspaces-blocks: A chart from JSON {mark, x, y, color, aggregate, sort, title, unit, rows}: the Visualize spec with its rows inline, drawn as Visualize draws it, with its table a toggle away. Past 10,000 rows, or a source that does not read, it draws as code with the reason. */
+export interface ChartBlockProps {
+  id: string;
+  component: "ChartBlock";
+  source?: string;   // the block's text, as an agent writes it in a fenced block
+  "@catalogId"?: string;
+  "@accessibility"?: unknown;
+  "@metadata"?: { extensions?: unknown };
+  [extra: string]: unknown;
+}
+
+/** agentspaces-blocks: A table from CSV (a header row, then rows) or JSON rows [{...}]: the first 500 rows drawn and the count of the rest. Past 10,000 rows, or a source that does not read, it draws as code with the reason. */
+export interface TableBlockProps {
+  id: string;
+  component: "TableBlock";
+  source?: string;   // the block's text, as an agent writes it in a fenced block
+  format?: "csv" | "table";   // csv text, or JSON rows
+  "@catalogId"?: string;
+  "@accessibility"?: unknown;
+  "@metadata"?: { extensions?: unknown };
+  [extra: string]: unknown;
+}
+
 /** What each open catalog requires of each component, by catalog id then name. */
 export const OPEN_REQUIRED: Record<string, Record<string, readonly string[]>> = {
   "agentspaces-viz": { Chart: ["kind","series"], Visualize: ["rows","x"], DataTable: ["columns","rows"], Map: ["layers"], Graph: ["nodes","edges"], GraphView: [], Timeline: ["events"], Report: ["title","sections"], Notification: ["items","ackAction"], Form: ["fragment","submitAction"], Stat: ["label","value"], Window: ["title","child"], Conversation: ["lines","key"], Notice: ["title"], Toolbar: ["actions"], KeyValue: [], Prose: ["text"], TitleBar: ["title"], Menu: ["items"], Split: ["panes"] },
-  "agentspaces-widgets": { ChatInput: [], FileShare: [], ApprovalCard: [], TimelineStrip: [], Chat: [], FileTree: [], FilePreview: [] },
+  "agentspaces-widgets": { ChatInput: [], FileShare: [], ApprovalCard: [], TimelineStrip: [], Chat: [], FileTree: [], FilePreview: [], ConversationList: [] },
   "agentspaces-geo": { GeoMap: ["layers"], FeatureCard: ["map"], FeatureSearch: ["map"], Watchbox: ["path"], LayerMenu: ["map"] },
+  "agentspaces-blocks": { CodeBlock: [], Diagram: [], DependencyGraph: [], ChartBlock: [], TableBlock: [] },
 };

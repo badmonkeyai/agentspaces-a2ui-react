@@ -6,11 +6,15 @@
     },
     "agentspaces-widgets": {
       "path": "agentspaces-a2ui/src/main/resources/catalogs/agentspaces-widgets/catalog.json",
-      "sha256": "73b87345af3d60c86ee4806ca96f313a03f96c77145ee20d54b195fcb8d6e9c3"
+      "sha256": "93ada7cc4e7dac3f41edf780f460a668946d6aedab4c358b94c25191fa63150e"
     },
     "agentspaces-geo": {
       "path": "agentspaces-a2ui-geo/src/main/resources/catalogs/agentspaces-geo/catalog.json",
       "sha256": "cf6651ded7b401ec0bb752b64fa08fb61c7fb2bbf5faba6e729be407718e918b"
+    },
+    "agentspaces-blocks": {
+      "path": "agentspaces-a2ui/src/main/resources/catalogs/agentspaces-blocks/catalog.json",
+      "sha256": "6288baae53a0928711eed9c5881d7947b1748f72c79190a268a57c68ce484da5"
     },
     "goldens": {
       "path": "agentspaces-a2ui/src/test/resources/golden/surfaces.json",
@@ -26,9 +30,9 @@
     }
   },
   "outputs": {
-    "catalogs.ts": "b023d469f2c764b269ef5165c015a24014ba4c47366214a7077d78083e32fdf7",
-    "props.ts": "2817285b050aabb1d377c32d31b48c68a9695397b6f374f6fd8aa93b0722a349",
-    "registry.ts": "21ded86e16080310988f9cdc168c324a91ea194b4e96a6724f84884c53398a69",
+    "catalogs.ts": "0492102a03d71b20368afe74132b05b8832c152ba7ae358898608e9df20f99df",
+    "props.ts": "1fa0d9a6e6dd0ebffc35985ea265f13ae73aa2f26c2b909661722474ec491b27",
+    "registry.ts": "9804cd296e8deffd60498f6f05d32980271b52a837b9e10162101aaad1d64122",
     "goldens.ts": "13e890d122798e0d1440c557147ddd26892890f39ff713e2010d53398cd0f611",
     "look.ts": "a91b3fca54be4305f6ce37e90faaddc5aee2e78b1fcb17213628f0a6bacbe1d3"
   }

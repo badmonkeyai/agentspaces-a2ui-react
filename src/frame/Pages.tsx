@@ -12,10 +12,14 @@
 //               a short line above the title in the bar; banner, optional: one line of plain text, centred, at the very
 //               top of the page above the bar and again at its very foot, read once by a screen reader);
 //               { kind: geo, map, kicker, windows: [{ page, label, icon, open, dock }] } is the GeoLayout (srad/agentspaces-geo.md
-//               §3.3, ./geo): the map full screen under a bar, and each window's surface a card over it
+//               §3.3, ./geo): the map full screen under a bar, and each window's surface a card over it;
+//               { kind: workspace, menu?: { page, size, collapsible }, chat: { page }, details: { size, collapsible, areas },
+//               kicker, banner } is the workspace: a menu on the left, the chat in the centre and the current area of the
+//               details on the right, each scrolling on its own under one bar; the menu and the details collapse and
+//               resize, and below 900 px they open as drawers from the bar
 // A layout takes the page when both are set. With neither, the surfaces stack, as they did before these options. Every surface stays
 // mounted, so a page a person left keeps its stream, its drafts and its place.
-import { createElement, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { createElement, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { useBarClaim } from './frame';
 import { defineSplit } from '../elements/split';
 import { Icon } from './icons';
@@ -35,7 +39,18 @@ export interface ConversationLayout {
   /** One line of plain text at the very top of the page, above the bar, and again at its very foot; empty draws nothing. */
   banner?: string;
 }
-export type Layout = SplitLayout | ConversationLayout | GeoLayout;
+/** A column of a workspace: its surface, its width in pixels, and whether a person may close it. */
+export interface WorkspaceRegion { page: string; size?: number; collapsible?: boolean }
+export interface WorkspaceLayout {
+  kind: 'workspace';
+  /** The surface on the left (a conversation list, a menu); none for a workspace without one. */
+  menu?: WorkspaceRegion;
+  chat: { page: string };
+  details: { size?: number; collapsible?: boolean; areas: Area[] };
+  kicker?: string;
+  banner?: string;
+}
+export type Layout = SplitLayout | ConversationLayout | GeoLayout | WorkspaceLayout;
 
 export interface PagesProps {
   /** The surfaces in the Publish's order. */
@@ -61,6 +76,7 @@ export function currentPage(pages: readonly NavPage[], hash: string): string {
 export function Pages({ surfaces, render, navigation, layout, persist, title, lede }: PagesProps) {
   if (layout?.kind === 'geo' && layout.map) return <GeoPages surfaces={surfaces} render={render} layout={{ ...layout, windows: Array.isArray(layout.windows) ? layout.windows : [] }} title={title} lede={lede} persist={persist} />;
   if (layout?.kind === 'conversation' && layout.chat && layout.areas?.length) return <ConversationPages surfaces={surfaces} render={render} layout={layout} title={title} lede={lede} />;
+  if (layout?.kind === 'workspace' && layout.chat?.page && layout.details?.areas?.length) return <WorkspacePages surfaces={surfaces} render={render} layout={layout} title={title} lede={lede} persist={persist} />;
   if (layout?.kind === 'split' && layout.panes.length >= 2) return <LayoutPages surfaces={surfaces} render={render} layout={layout} persist={persist} />;
   if (navigation && navigation.pages.length) return <NavigatedPages surfaces={surfaces} render={render} navigation={navigation} />;
   return <>{surfaces.map(s => <div key={s} className="as-page-stacked">{render(s)}</div>)}</>;
@@ -242,3 +258,178 @@ function ConversationPages({ surfaces, render, layout, title, lede }: { surfaces
     </div>
   );
 }
+
+/** The widths a workspace's columns take, in pixels: the default, the least and the most. */
+export const WORKSPACE_WIDTHS = { menu: [260, 180, 420], details: [360, 280, 640] } as const;
+/** The width below which a workspace's menu and details open as drawers. */
+export const WORKSPACE_NARROW = 900;
+
+/** A column's width: the design's within its bounds, else the default. */
+export function workspaceWidth(which: 'menu' | 'details', size: unknown): number {
+  const [d, lo, hi] = WORKSPACE_WIDTHS[which];
+  return typeof size === 'number' && Number.isFinite(size) ? Math.min(hi, Math.max(lo, Math.round(size))) : d;
+}
+
+interface WorkspaceKept { menu?: number; details?: number; menuClosed?: boolean; detailsClosed?: boolean }
+
+const readKept = (k?: string): WorkspaceKept => {
+  if (!k) return {};
+  try { const v = JSON.parse(localStorage.getItem('layout/' + k) ?? '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; }
+};
+const writeKept = (k: string | undefined, v: WorkspaceKept) => { if (!k) return; try { localStorage.setItem('layout/' + k, JSON.stringify(v)); } catch { /* no storage: the sizes last the page */ } };
+
+function useNarrow(): boolean {
+  const q = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: ' + WORKSPACE_NARROW + 'px)') : null;
+  const [narrow, setNarrow] = useState(() => Boolean(q?.matches));
+  useEffect(() => {
+    if (!q) return undefined;
+    const on = () => setNarrow(q.matches);
+    q.addEventListener?.('change', on);
+    return () => q.removeEventListener?.('change', on);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return narrow;
+}
+
+/** A column's edge a person drags, or moves with the arrow keys (16 px a press, Home and End to the bounds), to resize it. */
+function Divider({ label, width, bounds, side, onWidth }: { label: string; width: number; bounds: readonly [number, number]; side: 'left' | 'right'; onWidth(w: number, done: boolean): void }) {
+  const clamp = (w: number) => Math.min(bounds[1], Math.max(bounds[0], Math.round(w)));
+  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const startX = e.clientX; const start = width;
+    const el = e.currentTarget; el.setPointerCapture?.(e.pointerId);
+    const move = (m: PointerEvent) => onWidth(clamp(start + (side === 'left' ? m.clientX - startX : startX - m.clientX)), false);
+    const up = (u: PointerEvent) => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); onWidth(clamp(start + (side === 'left' ? u.clientX - startX : startX - u.clientX)), true); };
+    el.addEventListener('pointermove', move); el.addEventListener('pointerup', up);
+  };
+  const onKey = (e: KeyboardEvent) => {
+    const grow = side === 'left' ? { ArrowRight: 16, ArrowLeft: -16 } : { ArrowLeft: 16, ArrowRight: -16 };
+    const step = (grow as Record<string, number>)[e.key];
+    if (step) { e.preventDefault(); onWidth(clamp(width + step), true); }
+    else if (e.key === 'Home') { e.preventDefault(); onWidth(bounds[0], true); }
+    else if (e.key === 'End') { e.preventDefault(); onWidth(bounds[1], true); }
+  };
+  return <div className={'as-workspace-divider as-workspace-divider-' + side} role="separator" aria-orientation="vertical" aria-label={label} tabIndex={0}
+    aria-valuenow={width} aria-valuemin={bounds[0]} aria-valuemax={bounds[1]} onPointerDown={onPointerDown} onKeyDown={onKey} />;
+}
+
+/**
+ * The workspace: one bar with the app's title and the buttons that show or hide the
+ * menu and the details, then three columns that each scroll on their own: the menu's surface on the left, the chat's
+ * in the centre (a new line brings its end into view unless the person scrolled up), and the details on the right with
+ * the areas as tabs (the current one in #page=). A person resizes the menu and the details by their edges and closes
+ * either from the bar; with a persist key the browser keeps the widths and what is closed. Below 900 px the chat takes
+ * the page and the menu and the details open over it as drawers, which Escape closes. Every surface stays mounted.
+ */
+function WorkspacePages({ surfaces, render, layout, title, lede, persist }: { surfaces: readonly string[]; render(id: string): ReactNode; layout: WorkspaceLayout; title?: string; lede?: string; persist?: string }) {
+  const areas = layout.details.areas;
+  const pages: NavPage[] = areas.map(a => ({ page: a.page, title: a.label, icon: a.icon }));
+  const [current, setCurrent] = useState(() => currentPage(pages, fromHash()));
+  useEffect(() => {
+    const onHash = () => setCurrent(currentPage(pages, fromHash()));
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, [JSON.stringify(pages)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const kept0 = readKept(persist);
+  const [kept, setKept] = useState<WorkspaceKept>(kept0);
+  const [menuW, setMenuW] = useState(() => workspaceWidth('menu', kept0.menu ?? layout.menu?.size));
+  const [detailsW, setDetailsW] = useState(() => workspaceWidth('details', kept0.details ?? layout.details.size));
+  const narrow = useNarrow();
+  const [drawer, setDrawer] = useState<'' | 'menu' | 'details'>('');
+  const { held, tools } = useBarClaim();
+  const tabs = useRef<Array<HTMLElement | null>>([]);
+  const chat = useRef<HTMLElement | null>(null);
+  const keep = (next: WorkspaceKept) => { const v = { ...kept, ...next }; setKept(v); writeKept(persist, v); };
+  const menu = layout.menu?.page ? layout.menu : undefined;
+  const menuClosable = menu ? menu.collapsible !== false : false;
+  const detailsClosable = layout.details.collapsible !== false;
+  const menuShown = menu ? (narrow ? drawer === 'menu' : !(menuClosable && kept.menuClosed)) : false;
+  const detailsShown = narrow ? drawer === 'details' : !(detailsClosable && kept.detailsClosed);
+  const toggle = (which: 'menu' | 'details') => {
+    if (narrow) { setDrawer(d => (d === which ? '' : which)); return; }
+    keep(which === 'menu' ? { menuClosed: menuShown } : { detailsClosed: detailsShown });
+  };
+  const go = (page: string, focus = false) => {
+    setCurrent(page);
+    if (typeof history !== 'undefined') history.replaceState(null, '', '#page=' + encodeURIComponent(page));
+    if (focus) tabs.current[pages.findIndex(p => p.page === page)]?.focus();
+  };
+  const onTabKey = (e: KeyboardEvent, i: number) => {
+    const step = ({ ArrowRight: 1, ArrowLeft: -1 } as Record<string, number>)[e.key];
+    if (step) { e.preventDefault(); go(pages[(i + step + pages.length) % pages.length].page, true); }
+    else if (e.key === 'Home') { e.preventDefault(); go(pages[0].page, true); }
+    else if (e.key === 'End') { e.preventDefault(); go(pages[pages.length - 1].page, true); }
+  };
+  useEffect(() => {
+    if (!drawer) return undefined;
+    const onKey = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') setDrawer(''); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [drawer]);
+  // the chat's own scroll: a new line brings its end into view, never when the person scrolled up
+  useEffect(() => {
+    const el = chat.current;
+    if (!el || typeof MutationObserver === 'undefined') return undefined;
+    let atEnd = true;
+    const onScroll = () => { atEnd = el.scrollTop + el.clientHeight >= el.scrollHeight - 120; };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    const seen = new MutationObserver(() => { if (atEnd) el.scrollTop = el.scrollHeight; });
+    seen.observe(el, { childList: true, subtree: true });
+    return () => { seen.disconnect(); el.removeEventListener('scroll', onScroll); };
+  }, []);
+  const rest = surfaces.filter(s => s !== layout.chat.page && s !== menu?.page && !areas.some(a => a.page === s));
+  const classes = ['as-workspace', narrow ? 'narrow' : '', menuShown ? 'menu-shown' : '', detailsShown ? 'details-shown' : '', drawer ? 'drawer-open' : ''].filter(Boolean).join(' ');
+  const style = { '--as-ws-menu': (menuShown && !narrow ? menuW : 0) + 'px', '--as-ws-details': (detailsShown && !narrow ? detailsW : 0) + 'px' } as CSSProperties;
+  return (
+    <div className={classes} style={style}>
+      {bannerOf(layout.banner, 'top')}
+      <header className="as-workspace-bar">
+        {menu && (menuClosable || narrow) ? (
+          <button type="button" className="bma-btn as-workspace-toggle" aria-expanded={menuShown} aria-controls="as-workspace-menu" onClick={() => toggle('menu')}>
+            <Icon name="list" />{menuShown ? 'Hide menu' : 'Menu'}
+          </button>
+        ) : null}
+        <div className="as-workspace-title">
+          {kickerOf(layout.kicker)}
+          <h1 className="as-workspace-name">{title ?? ''}</h1>
+          {lede ? <span className="as-workspace-lede">{lede}</span> : null}
+        </div>
+        {held ? <span className="as-workspace-tools">{tools}</span> : null}
+        {detailsClosable || narrow ? (
+          <button type="button" className="bma-btn as-workspace-toggle" aria-expanded={detailsShown} aria-controls="as-workspace-details" onClick={() => toggle('details')}>
+            <Icon name="window" />{detailsShown ? 'Hide details' : 'Details'}
+          </button>
+        ) : null}
+      </header>
+      <div className="as-workspace-body">
+        {menu ? (
+          <aside id="as-workspace-menu" className="as-workspace-menu" aria-label="Menu" hidden={!menuShown} data-page={menu.page}>{render(menu.page)}</aside>
+        ) : null}
+        {menu && menuShown && !narrow ? <Divider label="Resize the menu" width={menuW} bounds={[WORKSPACE_WIDTHS.menu[1], WORKSPACE_WIDTHS.menu[2]]} side="left"
+          onWidth={(w, done) => { setMenuW(w); if (done) keep({ menu: w }); }} /> : null}
+        <section ref={chat} className="as-workspace-chat" aria-label="Chat" data-page={layout.chat.page}>{render(layout.chat.page)}</section>
+        {detailsShown && !narrow ? <Divider label="Resize the details" width={detailsW} bounds={[WORKSPACE_WIDTHS.details[1], WORKSPACE_WIDTHS.details[2]]} side="right"
+          onWidth={(w, done) => { setDetailsW(w); if (done) keep({ details: w }); }} /> : null}
+        <aside id="as-workspace-details" className="as-workspace-details" aria-label="Details" hidden={!detailsShown}>
+          {areas.length > 1 ? (
+            <div role="tablist" className="as-workspace-areas" aria-label="Details">
+              {pages.map((p, i) => (
+                <button key={p.page} ref={b => { tabs.current[i] = b; }} type="button" role="tab" aria-selected={p.page === current} aria-controls={'as-area-' + p.page}
+                  tabIndex={p.page === current ? 0 : -1} className={p.page === current ? 'as-area-tab current' : 'as-area-tab'} onClick={() => go(p.page)} onKeyDown={e => onTabKey(e, i)}>
+                  <Icon name={p.icon} />{p.title}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          <div className="as-workspace-area" aria-label={pages.find(p => p.page === current)?.title ?? 'Area'}>
+            {pages.map(p => (
+              <div key={p.page} id={'as-area-' + p.page} role={areas.length > 1 ? 'tabpanel' : undefined} hidden={p.page !== current} data-page={p.page}>{render(p.page)}</div>
+            ))}
+            {rest.map(s => <div key={s} className="as-page-stacked">{render(s)}</div>)}
+          </div>
+        </aside>
+        {narrow && drawer ? <div className="as-workspace-scrim" aria-hidden="true" onClick={() => setDrawer('')} /> : null}
+      </div>
+      {bannerOf(layout.banner, 'foot')}
+    </div>
+  );
+}
+

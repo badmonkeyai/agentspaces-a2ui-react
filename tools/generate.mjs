@@ -36,6 +36,7 @@ const INPUTS = {
   'agentspaces-viz': join(a2ui, 'src/main/resources/catalogs/agentspaces-viz/catalog.json'),
   'agentspaces-widgets': join(a2ui, 'src/main/resources/catalogs/agentspaces-widgets/catalog.json'),
   'agentspaces-geo': join(a2uiGeo, 'src/main/resources/catalogs/agentspaces-geo/catalog.json'),
+  'agentspaces-blocks': join(a2ui, 'src/main/resources/catalogs/agentspaces-blocks/catalog.json'),
   goldens: join(a2ui, 'src/test/resources/golden/surfaces.json'),
   geoGoldens: join(a2uiGeo, 'src/test/resources/golden/surfaces.json'),
   look: join(a2ui, 'src/main/resources/catalogs/look-and-feel.schema.json'),
@@ -45,16 +46,16 @@ const INPUTS = {
  * platform's own approvals and events. This package draws Chat, FileTree and FilePreview, and
  * their aliases ChatInput, Conversation and FileShare through them.
  */
-const HOSTED = { 'agentspaces-viz': [], 'agentspaces-widgets': ['ApprovalCard', 'TimelineStrip'], 'agentspaces-geo': [] };
-const DRAWN = ['agentspaces-viz', 'agentspaces-widgets', 'agentspaces-geo'];
+const HOSTED = { 'agentspaces-viz': [], 'agentspaces-widgets': ['ApprovalCard', 'TimelineStrip'], 'agentspaces-geo': [], 'agentspaces-blocks': [] };
+const DRAWN = ['agentspaces-viz', 'agentspaces-widgets', 'agentspaces-geo', 'agentspaces-blocks'];
 /** The folder of each drawn catalog's implementations. */
-const FOLDERS = { 'agentspaces-viz': 'viz', 'agentspaces-widgets': 'widgets', 'agentspaces-geo': 'geo' };
+const FOLDERS = { 'agentspaces-viz': 'viz', 'agentspaces-widgets': 'widgets', 'agentspaces-geo': 'geo', 'agentspaces-blocks': 'blocks' };
 const OUT = join(pkg, 'src/generated');
 
 const read = p => { if (!existsSync(p)) throw new Error('missing input ' + p); return readFileSync(p, 'utf8'); };
 const sha = s => createHash('sha256').update(s).digest('hex');
 const inputs = Object.fromEntries(Object.entries(INPUTS).map(([k, p]) => [k, read(p)]));
-const catalogs = Object.fromEntries(['agentspaces-viz', 'agentspaces-widgets', 'agentspaces-geo'].map(k => [k, JSON.parse(inputs[k])]));
+const catalogs = Object.fromEntries(['agentspaces-viz', 'agentspaces-widgets', 'agentspaces-geo', 'agentspaces-blocks'].map(k => [k, JSON.parse(inputs[k])]));
 // agentspaces-a2ui's goldens, then agentspaces-a2ui-geo's (the geo catalog's components, srad/agentspaces-geo.md phase 2)
 const goldens = { surfaces: [...JSON.parse(inputs.goldens).surfaces, ...JSON.parse(inputs.geoGoldens).surfaces] };
 const look = JSON.parse(inputs.look);

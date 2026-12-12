@@ -25,10 +25,11 @@
 // button per verdict the desk offers. A press sends the person's line through the same write, its text the reply in
 // words ("approve K7Q2 within policy") and its answer block naming the request; the feed proves the person, the desk
 // decides. Once the desk writes the decision, every copy of the card shows the outcome and its buttons go.
-import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
-import { define, useRows, type Ctx } from '../../renderer/implementation';
+import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { define, useData, useRows, type Ctx } from '../../renderer/implementation';
 import type { ChatProps } from '../../generated/props';
 import { Markdown } from '../../viz/Markdown';
+import { BlocksContext, type Blocks } from '../../blocks/registry';
 import { chatDigest, chatOrder, chatSecret, chatThread, chatTime, chatWhen, confirmNow, confirmOf, lineState, progressWords, stepsOf, verdictWords, type ChatLine, type ConfirmBlock, type Progress } from '../../chat/thread';
 import { onAttach, previewPath } from '../../chat/links';
 import { chipsOf, suggestionsPath } from '../../chat/followups';
@@ -144,6 +145,12 @@ export interface ChatOptions {
   /** A list of questions, or a binding ({"@path": ...}) to the rows an agent writes: strings, or { text, label, line }. */
   suggestions?: unknown;
   attach?: boolean; format?: string; controls?: unknown[]; max?: number; preview?: string; writeAction?: string;
+  /** The host carries only the conversation the person chose, in threads under the key: every row is drawn, and each person line is the viewer's. */
+  scoped?: boolean;
+  /** A data model path (a page path under /_page/ reaches every surface) where an answer's Details writes the id of the line it answers. */
+  select?: string;
+  /** The fence languages of an answer's Markdown drawn by the blocks catalog's components; image draws a file:<id> image of the rows at files. */
+  blocks?: unknown[];
 }
 
 /** The plain text of a line: a run of lines that start with "- " is a list, every other line a paragraph; text only. */
@@ -160,6 +167,14 @@ function PlainText({ text }: { text: string }) {
   return <>{out}</>;
 }
 
+/**
+ * The rows of a scoped chat: the key's own and every thread under it ({key}:...), which a host that keeps each
+ * person's conversations apart has already narrowed to the one the person chose; with no key, every row.
+ */
+export function scopedThread<T extends ChatLine>(lines: readonly T[], key: string): T[] {
+  return key ? lines.filter(m => m.key === key || String(m.key ?? '').startsWith(key + ':')) : [...lines];
+}
+
 /** The chat itself, for the three names it draws under. */
 export function ChatView({ o, ctx }: { o: ChatOptions; ctx: Ctx }) {
   const key = String(o.key ?? '');
@@ -169,7 +184,8 @@ export function ChatView({ o, ctx }: { o: ChatOptions; ctx: Ctx }) {
   const mine = (key || 'main') + ':' + me;
   const max = typeof o.max === 'number' && o.max > 0 ? Math.min(1000, o.max) : 100;
   const all = useRows<ChatLine>(ctx, o.reads ?? '/conversations');
-  const lines = chatOrder(chatThread(all, key, me)).slice(-max);
+  // scoped: the host carries only the conversation the person chose, in threads under the key, so each of its rows is drawn
+  const lines = chatOrder(o.scoped ? scopedThread(all, key) : chatThread(all, key, me)).slice(-max);
   const firstAsk = new Map<string, ChatLine>();
   for (const l of lines) {
     const c = l.from?.kind === 'agent' ? confirmOf(l) : undefined;
@@ -177,6 +193,9 @@ export function ChatView({ o, ctx }: { o: ChatOptions; ctx: Ctx }) {
   }
   const progress = useRows<Progress>(ctx, o.progress ?? '/progress');
   const files = useRows<FileRow>(ctx, o.files ?? '/files');
+  // the blocks an answer's Markdown draws (agentspaces-blocks), and the files its images may name
+  const blockList = (Array.isArray(o.blocks) ? o.blocks : []).map(String);
+  const blocks = useMemo<Blocks>(() => ({ enabled: new Set(blockList), files, fileUrl: f => ctx.fileUrl(f as FileRow, true) }), [blockList.join(','), files]); // eslint-disable-line react-hooks/exhaustive-deps
   const [text, setText] = useState(() => drafts.get(id) ?? '');
   const [pending, setPending] = useState<string[]>([]);
   const [note, setNote] = useState('');
@@ -187,6 +206,7 @@ export function ChatView({ o, ctx }: { o: ChatOptions; ctx: Ctx }) {
   const [, setAnswered] = useState(0);
   const log = useRef<HTMLDivElement>(null);
   const controls = new Set((Array.isArray(o.controls) ? o.controls : []).map(String));
+  const selected = useData<unknown>(ctx, typeof o.select === 'string' && o.select ? o.select : undefined);
   const writeAction = typeof o.writeAction === 'string' && o.writeAction ? o.writeAction : PAGE_WRITE;
   useEffect(() => { const el = log.current; if (el) el.scrollTop = el.scrollHeight; }, [lines.length]);
   useEffect(() => onAttach(ctx.surfaceId, ctx.componentId, fileId => setPending(p => (p.includes(fileId) ? p : [...p, fileId]))), [ctx.surfaceId, ctx.componentId]);
@@ -272,7 +292,7 @@ export function ChatView({ o, ctx }: { o: ChatOptions; ctx: Ctx }) {
           if (ask && firstAsk.get(ask.invocationId) !== l) return null;
           const kind = l.from?.kind === 'agent' ? 'agent' : 'person';
           const ms = chatWhen(l); const when = Number.isNaN(ms) ? undefined : new Date(ms);
-          const who = kind === 'person' && (!l.from?.name || l.key === mine) ? 'you' : String(l.from?.name || kind);
+          const who = kind === 'person' && (o.scoped || !l.from?.name || l.key === mine) ? 'you' : String(l.from?.name || kind);
           const markdown = kind === 'agent' && (l.format === 'text/markdown' || (!l.format && o.format === 'text/markdown'));
           const attachments = (Array.isArray(l.attachments) ? l.attachments : []).map(String);
           const cites = (Array.isArray(l.cites) ? l.cites : []) as Cite[];
@@ -297,12 +317,18 @@ export function ChatView({ o, ctx }: { o: ChatOptions; ctx: Ctx }) {
               <div className="bubble">
                 <div className="meta"><b>{who}</b> <time className="bma-muted bma-small" dateTime={when?.toISOString()} title={when?.toLocaleString()}>{chatTime(l)}</time></div>
                 {request ? <ConfirmCard c={request} done={answered.get(id + '/' + request.invocationId)} onAnswer={answer} />
-                  : <div className="text">{markdown ? <Markdown markdown={String(l.text ?? '')} copy /> : <PlainText text={String(l.text ?? '')} />}</div>}
+                  : <div className="text">{markdown ? <BlocksContext.Provider value={blocks}><Markdown markdown={String(l.text ?? '')} copy /></BlocksContext.Provider> : <PlainText text={String(l.text ?? '')} />}</div>}
                 {attachments.length ? <div className="as-chat-chips">{attachments.map(a => chip(a, nameOf(a), 'attachment'))}</div> : null}
                 {cites.length ? <div className="as-chat-chips"><span className="bma-muted bma-small">Sources:</span> {cites.map(c => chip(String(c.file ?? ''), c.name || nameOf(String(c.file ?? ''), c.path), 'cite'))}</div> : null}
                 {kind === 'agent' && extras.length ? <div className="as-chat-extras">{extras.map((x, k) => <span key={k}>{x(l, ctx)}</span>)}</div> : null}
-                {kind === 'agent' && controls.size ? (
+                {kind === 'agent' && (controls.size || o.select) ? (
                   <div className="as-chat-controls">
+                    {o.select ? (() => {
+                      // the answer's Details: the details beside the chat show this answer, a second press the newest again
+                      const asked = String(l.inReplyTo || lineId);
+                      return <button type="button" className="bma-btn as-chat-details" aria-pressed={selected === asked}
+                        onClick={() => ctx.set(String(o.select), selected === asked ? null : asked)}>Details</button>;
+                    })() : null}
                     {controls.has('copy') ? <button type="button" className="bma-btn" onClick={() => { void navigator.clipboard?.writeText(String(l.text ?? '')); }}>Copy</button> : null}
                     {controls.has('retry') && question ? <button type="button" className="bma-btn" onClick={() => send(String(question.text ?? ''), String(question.id ?? ''), [])}>Retry</button> : null}
                     {controls.has('feedback') ? <span className="as-chat-feedback" role="group" aria-label="Was this helpful?">

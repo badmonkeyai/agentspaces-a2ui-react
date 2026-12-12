@@ -10,8 +10,13 @@
 import MarkdownIt from 'markdown-it';
 import type Token from 'markdown-it/lib/token.mjs';
 import { createElement, Fragment, useState, type ReactNode } from 'react';
+import { BlockFence, blockRenderer, fenceLang, useBlocks } from '../blocks/registry';
 
 const md = new MarkdownIt({ html: false, linkify: false, typographer: false });
+// an image may name one of the page's files as file:<id> (the blocks' image); markdown-it refuses file: by default, and
+// a link with it still draws as its words, since a link opens only for http, https or mailto
+const validate = md.validateLink.bind(md);
+md.validateLink = (url: string) => /^file:[A-Za-z0-9._~-]{1,160}$/.test(url.trim()) || validate(url);
 const TAGS: Record<string, string> = {
   paragraph: 'p', heading: 'h', bullet_list: 'ul', ordered_list: 'ol', list_item: 'li', strong: 'strong', em: 'em', s: 's',
   blockquote: 'blockquote', code_inline: 'code', link: 'a', table: 'table', thead: 'thead', tbody: 'tbody', tr: 'tr', th: 'th', td: 'td', hr: 'hr',
@@ -35,6 +40,37 @@ function CodeBlock({ code }: { code: string }) {
     createElement('pre', null, createElement('code', null, code)));
 }
 
+/**
+ * A fenced block: drawn by the blocks catalog's component for its language when the page enables it (a Chat's blocks),
+ * highlighted when the page enables code, else as before (a Copy button in a chat, plain code elsewhere).
+ */
+function Fence({ code, info, copy }: { code: string; info: string; copy: boolean }) {
+  const { enabled } = useBlocks();
+  const lang = fenceLang(info);
+  const plain = copy ? createElement(CodeBlock, { code }) : createElement('pre', null, createElement('code', null, code));
+  if (lang && enabled.has(lang) && blockRenderer(lang)) return createElement(BlockFence, { code, lang, fallback: plain });
+  if (enabled.has('code') && blockRenderer('code')) return createElement(BlockFence, { code, lang: lang || 'code', use: 'code', fallback: plain });
+  return plain;
+}
+
+/**
+ * An image of the Markdown. Where the page enables images, an address file:<id> naming one of the page's files draws
+ * that file through the page's file source; every other address stays words, the address beside them, so no remote
+ * image is ever fetched. Elsewhere, an image is its words, as before.
+ */
+function Image({ src, alt }: { src: string; alt: string }) {
+  const { enabled, files, fileUrl } = useBlocks();
+  if (!enabled.has('image')) return createElement('span', { className: 'bma-md-image' }, alt || '(image)');
+  if (src.startsWith('file:')) {
+    const id = src.slice('file:'.length);
+    const file = (files ?? []).find(f => String(f.id ?? '') === id);
+    const url = file && fileUrl ? fileUrl(file) : '';
+    if (url) return createElement('img', { className: 'as-block-image', src: url, alt: alt || String(file?.name ?? 'image'), loading: 'lazy' });
+    return createElement('span', { className: 'bma-md-image', role: 'note' }, `${alt || 'An image'} (not one of this page's files: ${id})`);
+  }
+  return createElement('span', { className: 'bma-md-image' }, `${alt || 'An image'} (${src})`);
+}
+
 function render(tokens: Token[], copy = false): ReactNode[] {
   const out: ReactNode[] = [];
   const stack: { tag: string; children: ReactNode[]; attrs: Record<string, string> }[] = [];
@@ -44,8 +80,8 @@ function render(tokens: Token[], copy = false): ReactNode[] {
     if (t.type === 'inline' && t.children) { for (const n of render(t.children)) push(n); continue; }
     if (t.type === 'text') { push(t.content); continue; }
     if (t.type === 'softbreak' || t.type === 'hardbreak') { push(createElement('br', { key: key++ })); continue; }
-    if (t.type === 'code_block' || t.type === 'fence') { push(copy ? createElement(CodeBlock, { key: key++, code: t.content }) : createElement('pre', { key: key++ }, createElement('code', null, t.content))); continue; }
-    if (t.type === 'image') { push(createElement('span', { key: key++, className: 'bma-md-image' }, t.content || '(image)')); continue; }
+    if (t.type === 'code_block' || t.type === 'fence') { push(createElement(Fence, { key: key++, code: t.content, info: t.type === 'fence' ? t.info : '', copy })); continue; }
+    if (t.type === 'image') { push(createElement(Image, { key: key++, src: t.attrGet('src') ?? '', alt: t.content })); continue; }
     if (t.nesting === 1) {
       const base = t.type.replace(/_open$/, '');
       const tag = base === 'heading' ? t.tag : (TAGS[base] ?? 'span');

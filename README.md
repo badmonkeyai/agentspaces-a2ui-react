@@ -72,7 +72,7 @@ npx esbuild page.js --bundle --format=esm --splitting --outdir=out --external:ma
 npm install @agentspaces/a2ui-react@0.7.0
 ```
 
-The peers are React 18 or 19, `@a2ui/react` and `@a2ui/web_core` 0.16.1, `markdown-it` 14, and `zod` 3. A page with a `Map` or a `GeoMap` adds `maplibre-gl` 6 and the four `@deck.gl` 9 packages. A `GraphView` past 500 nodes draws with `@deck.gl/core` and `@deck.gl/layers`, and draws SVG where they are missing. A page without them marks them external, as the quick start does. [About the renderer](docs/about.md) lists what it draws and what it leaves to a host, and [Building](docs/building.md) builds from a clone.
+The peers are React 18 or 19, `@a2ui/react` and `@a2ui/web_core` 0.16.1, `markdown-it` 14, and `zod` 3. A page with a `Map` or a `GeoMap` adds `maplibre-gl` 6 and the four `@deck.gl` 9 packages. A `GraphView` past 500 nodes draws with `@deck.gl/core` and `@deck.gl/layers`, and draws SVG where they are missing. A page without them marks them external, as the quick start does. A Chat whose `blocks` draws diagrams adds `mermaid` 12, and one that highlights code adds `highlight.js` 11; both, with `dompurify` 3, load the first time a block needs them, and a block draws as code where they are missing. No bundle this package builds carries Mermaid's ELK layout (`elkjs`, EPL-2.0 or GPL-3.0); a host that bundles Mermaid can stub it as `tools/no-elk.mjs` does. [About the renderer](docs/about.md) lists what it draws and what it leaves to a host, and [Building](docs/building.md) builds from a clone.
 
 ## Where to read next
 

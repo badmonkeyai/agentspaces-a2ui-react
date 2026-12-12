@@ -2,9 +2,10 @@
 /** The open catalogs: the id a surface names and the components each declares, in the catalogs' order. */
 export const OPEN_CATALOGS = {
   "agentspaces-viz": ["Chart","Visualize","DataTable","Map","Graph","GraphView","Timeline","Report","Notification","Form","Stat","Window","Conversation","Notice","Toolbar","KeyValue","Prose","TitleBar","Menu","Split"],
-  "agentspaces-widgets": ["ChatInput","FileShare","ApprovalCard","TimelineStrip","Chat","FileTree","FilePreview"],
+  "agentspaces-widgets": ["ChatInput","FileShare","ApprovalCard","TimelineStrip","Chat","FileTree","FilePreview","ConversationList"],
   "agentspaces-geo": ["GeoMap","FeatureCard","FeatureSearch","Watchbox","LayerMenu"],
+  "agentspaces-blocks": ["CodeBlock","Diagram","DependencyGraph","ChartBlock","TableBlock"],
 } as const;
 export type OpenCatalogId = keyof typeof OPEN_CATALOGS;
 /** The open components a host draws until this package does (registerComponents). */
-export const HOSTED: Readonly<Record<string, readonly string[]>> = {"agentspaces-viz":[],"agentspaces-widgets":["ApprovalCard","TimelineStrip"],"agentspaces-geo":[]};
+export const HOSTED: Readonly<Record<string, readonly string[]>> = {"agentspaces-viz":[],"agentspaces-widgets":["ApprovalCard","TimelineStrip"],"agentspaces-geo":[],"agentspaces-blocks":[]};

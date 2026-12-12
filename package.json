@@ -62,20 +62,24 @@
     "axe": "node tools/gallery-axe.mjs",
     "perf": "node tools/perf-probe.mjs",
     "lint": "node tools/docs-lint.mjs .",
-    "prepublishOnly": "npm run clean && npm test"
+    "prepublishOnly": "npm run clean && npm test",
+    "blocks": "node tools/blocks-check.mjs"
   },
   "peerDependencies": {
     "@a2ui/react": "0.16.1",
     "@a2ui/web_core": "0.16.1",
-    "markdown-it": "^14.2.0",
-    "react": "^18.0.0 || ^19.0.0",
-    "react-dom": "^18.0.0 || ^19.0.0",
-    "zod": "^3.25.76",
     "@deck.gl/aggregation-layers": "^9.4.1",
     "@deck.gl/core": "^9.4.1",
     "@deck.gl/layers": "^9.4.1",
     "@deck.gl/mapbox": "^9.4.1",
-    "maplibre-gl": "^6.16.0"
+    "maplibre-gl": "^6.16.0",
+    "markdown-it": "^14.2.0",
+    "react": "^18.0.0 || ^19.0.0",
+    "react-dom": "^18.0.0 || ^19.0.0",
+    "zod": "^3.25.76",
+    "mermaid": "^12.4.1",
+    "highlight.js": "^11.12.0",
+    "dompurify": "^3.5.0"
   },
   "peerDependenciesMeta": {
     "@deck.gl/aggregation-layers": {
@@ -92,6 +96,15 @@
     },
     "maplibre-gl": {
       "optional": true
+    },
+    "mermaid": {
+      "optional": true
+    },
+    "highlight.js": {
+      "optional": true
+    },
+    "dompurify": {
+      "optional": true
     }
   },
   "devDependencies": {
@@ -105,10 +118,13 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "axe-core": "^4.14.0",
+    "dompurify": "^3.5.0",
     "esbuild": "^0.28.2",
     "happy-dom": "^21.0.4",
+    "highlight.js": "^11.12.0",
     "maplibre-gl": "^6.16.0",
     "markdown-it": "^14.2.0",
+    "mermaid": "^12.4.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "^5.9.0",

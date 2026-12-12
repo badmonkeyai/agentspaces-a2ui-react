@@ -25,15 +25,22 @@ import { FileShare as widgets_FileShare } from '../components/widgets/FileShare'
 import { Chat as widgets_Chat } from '../components/widgets/Chat';
 import { FileTree as widgets_FileTree } from '../components/widgets/FileTree';
 import { FilePreview as widgets_FilePreview } from '../components/widgets/FilePreview';
+import { ConversationList as widgets_ConversationList } from '../components/widgets/ConversationList';
 import { GeoMap as geo_GeoMap } from '../components/geo/GeoMap';
 import { FeatureCard as geo_FeatureCard } from '../components/geo/FeatureCard';
 import { FeatureSearch as geo_FeatureSearch } from '../components/geo/FeatureSearch';
 import { Watchbox as geo_Watchbox } from '../components/geo/Watchbox';
 import { LayerMenu as geo_LayerMenu } from '../components/geo/LayerMenu';
+import { CodeBlock as blocks_CodeBlock } from '../components/blocks/CodeBlock';
+import { Diagram as blocks_Diagram } from '../components/blocks/Diagram';
+import { DependencyGraph as blocks_DependencyGraph } from '../components/blocks/DependencyGraph';
+import { ChartBlock as blocks_ChartBlock } from '../components/blocks/ChartBlock';
+import { TableBlock as blocks_TableBlock } from '../components/blocks/TableBlock';
 
 /** The implementations this package draws, by catalog id then name; the basic catalog is web_core's. */
 export const OPEN_IMPLEMENTATIONS: Record<string, Record<string, Implementation>> = {
   "agentspaces-viz": { Chart: viz_Chart, Visualize: viz_Visualize, DataTable: viz_DataTable, Map: viz_Map, Graph: viz_Graph, GraphView: viz_GraphView, Timeline: viz_Timeline, Report: viz_Report, Notification: viz_Notification, Form: viz_Form, Stat: viz_Stat, Window: viz_Window, Conversation: viz_Conversation, Notice: viz_Notice, Toolbar: viz_Toolbar, KeyValue: viz_KeyValue, Prose: viz_Prose, TitleBar: viz_TitleBar, Menu: viz_Menu, Split: viz_Split },
-  "agentspaces-widgets": { ChatInput: widgets_ChatInput, FileShare: widgets_FileShare, Chat: widgets_Chat, FileTree: widgets_FileTree, FilePreview: widgets_FilePreview },
+  "agentspaces-widgets": { ChatInput: widgets_ChatInput, FileShare: widgets_FileShare, Chat: widgets_Chat, FileTree: widgets_FileTree, FilePreview: widgets_FilePreview, ConversationList: widgets_ConversationList },
   "agentspaces-geo": { GeoMap: geo_GeoMap, FeatureCard: geo_FeatureCard, FeatureSearch: geo_FeatureSearch, Watchbox: geo_Watchbox, LayerMenu: geo_LayerMenu },
+  "agentspaces-blocks": { CodeBlock: blocks_CodeBlock, Diagram: blocks_Diagram, DependencyGraph: blocks_DependencyGraph, ChartBlock: blocks_ChartBlock, TableBlock: blocks_TableBlock },
 };

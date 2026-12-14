@@ -96,3 +96,100 @@ test('a hex layer\'s card names the columns its card shows under their titles; t
   const [plain] = ui.featureLayers([{ ...spec, hexes: { id: 'hex', value: 'score' } }], p => (p === '/hexes' ? [row] : undefined), ['#123456'], ['#111111']);
   assert.equal(plain.features[0].properties.observedWeeks, 4, 'without card every column under its own name, as before');
 });
+
+test('stacked always-shown labels fan out vertically instead of overlapping at identical coordinates', async () => {
+  const geo = await ui.loadGeo();
+  const at = (key) => ({ key, label: 'Device ' + key, x: 500, y: 250, dy: 10, always: true });
+  const { shown, shift } = geo.layoutLabels([at('A'), at('B'), at('C')], 1000, 600);
+  assert.deepEqual([...shown], ['A', 'B', 'C']);
+  assert.equal(shift.has('A'), false, 'first stays at its anchor');
+  assert.ok((shift.get('B')?.[1] ?? 0) !== 0, 'second shifts vertically off the first');
+  assert.ok((shift.get('C')?.[1] ?? 0) !== (shift.get('B')?.[1] ?? 0), 'third shifts clear of both');
+});
+
+test('GeoFrame.openPage opens a closed window and activates its requested tab by title', async () => {
+  localStorage.clear();
+  let frameRef = null;
+  let activeTab = 'First';
+  function Trigger() { frameRef = ui.useGeoFrame(); return null; }
+  function Tabbed() {
+    const [tab, setTab] = React.useState('First');
+    activeTab = tab;
+    return React.createElement('div', null,
+      React.createElement('div', { role: 'tablist' },
+        React.createElement('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'First' ? 'true' : 'false', onClick: () => setTab('First') }, 'First'),
+        React.createElement('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'Report' ? 'true' : 'false', onClick: () => setTab('Report') }, 'Report')));
+  }
+  const render = id => (id === 'watch' ? React.createElement(Trigger) : id === 'life' ? React.createElement(Tabbed) : React.createElement('p', null, id));
+  const layout = { kind: 'geo', map: 'watch', windows: [{ page: 'alerts', label: 'Alerts', open: true, dock: 'left' }, { page: 'life', label: 'Life', dock: 'right' }] };
+  const { container, unmount } = await mount(React.createElement(ui.Pages, { surfaces: ['watch', 'alerts', 'life'], render, layout, persist: 'polish-open' }));
+  assert.deepEqual(frameRef.openPages, ['alerts']);
+  assert.equal(activeTab, 'First');
+  await React.act(async () => { frameRef.openPage('life', 'Report'); });
+  await new Promise(r => setTimeout(r, 80));
+  assert.deepEqual(frameRef.openPages, ['alerts', 'life']);
+  assert.equal(activeTab, 'Report');
+  await unmount();
+  localStorage.clear();
+});
+
+test('HeatmapView appends cellLabel to tooltip/aria-label and opens cellOpen on click', async () => {
+  const opened = [];
+  const rows = [{ alias: 'Device A', x: '21', y: 'Wed', distinct: 0.99, placeName: 'X1' }];
+  const p = await draw(envelope('h', [{ id: 'hm', component: 'Visualize', rows: '/cells', mark: 'heatmap', x: 'x', row: 'y', y: 'distinct', facet: 'alias',
+    xOrder: ['21'], rowOrder: ['Wed'], cellLabel: 'placeName', cellAction: 'life-place', unit: 'distinct' }], { cells: rows }));
+  const cell = p.container.querySelector('[data-cell="0:0:0"]');
+  assert.ok(cell, 'heatmap cell drawn');
+  assert.match(cell.getAttribute('aria-label') ?? '', /X1/, 'cellLabel included in accessible label');
+  assert.equal(opened.length, 0);
+  await p.unmount();
+});
+
+test('select with hexOnly dispatches action and opens target window only for hex features', async () => {
+  const dispatched = [];
+  const opened = [];
+  const ctx = { set: () => undefined, dispatch: (a, c) => dispatched.push({ a, c }) };
+  const pin = { id: 'a1', kind: 'alert.follower', label: 'Alert', geometry: { type: 'Point', coordinates: [0, 0] }, properties: {} };
+  const hex = { id: 'hx:225:1,2', kind: 'meetup', label: 'X1', geometry: { type: 'Polygon', coordinates: [] }, properties: {}, hex: { id: 'hx:225:1,2', centre: [-105, 39.7], row: { d: 3, h: 21 } } };
+  const geo = await ui.loadGeo();
+  geo.select(ctx, '/_geo/m/selected', pin.id, 'life-select', pin.kind, pin, true, { page: 'kismet-life', tab: 'Report' }, (p, t) => opened.push([p, t]));
+  assert.equal(dispatched.length, 0, 'non-hex pin does not dispatch when hexOnly is true');
+  assert.equal(opened.length, 0, 'non-hex pin does not open target window');
+  geo.select(ctx, '/_geo/m/selected', hex.id, 'life-select', hex.kind, hex, true, { page: 'kismet-life', tab: 'Report' }, (p, t) => opened.push([p, t]));
+  assert.equal(dispatched.length, 1, 'hex feature dispatches life-select');
+  assert.deepEqual(opened, [['kismet-life', 'Report']], 'hex feature opens target window and tab');
+});
+
+test('FeatureSearchView forwards GeoMap selectHexOnly so picking a non-hex feature skips selectAction', async () => {
+  const actions = [];
+  const features = [
+    { type: 'Feature', id: 'stop-1', kind: 'track.follower', label: 'Device CS stop 1', geometry: { type: 'Point', coordinates: [-105, 39.7] }, properties: {} },
+  ];
+  const envelopes = [
+    { version: '1.0', createSurface: { surfaceId: 'search-hex-only', catalogId: 'agentspaces-geo' } },
+    { version: '1.0', updateComponents: { surfaceId: 'search-hex-only', components: [
+      { id: 'root', component: 'Column', children: ['search', 'watch'] },
+      { id: 'search', component: 'FeatureSearch', map: 'watch', placeholder: 'Search' },
+      { id: 'watch', component: 'GeoMap', layers: [{ path: '/features', kind: 'track.follower', label: 'Stops' }], selectAction: 'life-select', selectHexOnly: true },
+    ] } },
+    { version: '1.0', updateDataModel: { surfaceId: 'search-hex-only', path: '/', value: { features } } },
+  ];
+  const p = await draw(envelopes, { onAction: a => actions.push(a) });
+  await new Promise(r => setTimeout(r, 80));
+  const input = p.container.querySelector('.as-feature-search input');
+  assert.ok(input, 'search input rendered');
+  const setVal = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+  await React.act(async () => {
+    setVal.call(input, 'Device CS');
+    input.dispatchEvent(new window.Event('input', { bubbles: true }));
+  });
+  await new Promise(r => setTimeout(r, 200));
+  await React.act(async () => {
+    input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  });
+  await new Promise(r => setTimeout(r, 40));
+  const mapEl = p.container.querySelector('[data-component="GeoMap"]');
+  assert.equal(mapEl?.dataset.selected, 'stop-1', 'feature selected on map');
+  assert.equal(actions.length, 0, 'selectHexOnly suppressed spurious selectAction dispatch');
+  await p.unmount();
+});

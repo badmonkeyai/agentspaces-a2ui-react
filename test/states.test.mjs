@@ -5,7 +5,7 @@
 // heading that skips levels, and an action column's header has a name.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { draw, envelope, ui } from './setup.mjs';
+import { draw, envelope, ui, GOLDENS } from './setup.mjs';
 
 const NEW = ['Visualize', 'GraphView', 'GeoMap', 'FeatureCard', 'FeatureSearch', 'Watchbox', 'LayerMenu'];
 
@@ -18,7 +18,7 @@ function visibleText(el) {
 }
 
 for (const name of NEW) {
-  for (const g of ui.GOLDENS.filter(x => x.name === name)) {
+  for (const g of GOLDENS.filter(x => x.name === name)) {
     // a variant's own states end in -empty, -loading or -error (a heatmap's, a hex layer's, a sorted watchbox's); any other
     // variant (picked, lit, a heatmap) is a full one
     const state = /-(empty|loading|error)$/.exec(g.state ?? '')?.[1] ?? (['empty', 'loading', 'error'].includes(g.state) ? g.state : 'full');
@@ -60,7 +60,7 @@ test('featuresState: a broken path, then any feature, then a layer still to arri
 });
 
 test('a GeoMap\'s layer tables are labelled by the layer, with no heading in the table view', async () => {
-  const g = ui.GOLDENS.find(x => x.name === 'GeoMap' && x.state === 'full');
+  const g = GOLDENS.find(x => x.name === 'GeoMap' && x.state === 'full');
   const { container, unmount } = await draw(g.envelopes);
   const view = container.querySelector('[data-component="GeoMap"] .table-view');
   assert.ok(view, 'the table view draws where the map cannot');
@@ -75,7 +75,7 @@ test('a GeoMap\'s layer tables are labelled by the layer, with no heading in the
 });
 
 test('the Map\'s layer tables and a DataTable name their action column', async () => {
-  const map = ui.GOLDENS.find(x => x.name === 'Map');
+  const map = GOLDENS.find(x => x.name === 'Map');
   const m = await draw(map.envelopes);
   assert.equal(m.container.querySelector('[data-component="Map"] .table-view :is(h1, h2, h3, h4, h5, h6)'), null, 'no heading in the table view');
   const heads = [...m.container.querySelectorAll('[data-component="Map"] .table-view th')];
@@ -91,7 +91,7 @@ test('the Map\'s layer tables and a DataTable name their action column', async (
 });
 
 test('a KeyValue\'s and a Notification group\'s titles are h3, one level under a page\'s section', async () => {
-  const kv = ui.GOLDENS.find(x => x.name === 'KeyValue');
+  const kv = GOLDENS.find(x => x.name === 'KeyValue');
   const k = await draw(kv.envelopes);
   assert.equal(k.container.querySelector('[data-component="KeyValue"] h3')?.textContent, 'The desk');
   assert.equal(k.container.querySelector('[data-component="KeyValue"] h4'), null);
@@ -104,8 +104,8 @@ test('a KeyValue\'s and a Notification group\'s titles are h3, one level under a
 });
 
 test('a FeatureSearch over a map with one broken layer and one that draws shows the error, not the full look', async () => {
-  const full = ui.GOLDENS.find(x => x.name === 'FeatureSearch' && x.state === 'full');
-  const error = ui.GOLDENS.find(x => x.name === 'FeatureSearch' && x.state === 'error');
+  const full = GOLDENS.find(x => x.name === 'FeatureSearch' && x.state === 'full');
+  const error = GOLDENS.find(x => x.name === 'FeatureSearch' && x.state === 'error');
   const a = await draw(full.envelopes);
   const fullBox = a.container.querySelector('[data-component="FeatureSearch"]');
   const fullLook = { state: fullBox.dataset.state, placeholder: fullBox.querySelector('input').getAttribute('placeholder') };

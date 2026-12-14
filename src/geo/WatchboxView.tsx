@@ -43,10 +43,17 @@ export function WatchboxView({ props, ctx }: ComponentProps<WatchboxProps>) {
   const kind = typeof props.kind === 'string' ? props.kind : undefined;
   const max = typeof props.max === 'number' && props.max > 0 ? Math.min(5000, props.max) : 200;
   const fields = Array.isArray(props.fields) ? props.fields.map(String) : [];
-  const actions = Array.isArray(props.actions) ? (props.actions as Array<{ name?: unknown; label?: unknown; pick?: { from?: unknown } }>).filter(a => typeof a?.name === 'string' && typeof a?.label === 'string')
-    .map(a => ({ name: a.name as string, label: a.label as string, from: a.pick && typeof a.pick.from === 'string' && a.pick.from ? a.pick.from : undefined })) : [];
+  const actions = Array.isArray(props.actions) ? (props.actions as Array<{ name?: unknown; label?: unknown; pick?: { from?: unknown }; open?: { page?: unknown; tab?: unknown } }>).filter(a => typeof a?.name === 'string' && typeof a?.label === 'string')
+    .map(a => ({
+      name: a.name as string,
+      label: a.label as string,
+      from: a.pick && typeof a.pick.from === 'string' && a.pick.from ? a.pick.from : undefined,
+      open: a.open && typeof a.open.page === 'string' && a.open.page ? { page: a.open.page, tab: typeof a.open.tab === 'string' && a.open.tab ? a.open.tab : undefined } : undefined,
+    })) : [];
   // a row action with pick sets the map's pick set from a feature property, in place of a dispatch (GEO-W-08)
   const picks = usePicks(ctx, typeof props.map === 'string' ? props.map : undefined);
+  const [pickNote, setPickNote] = useState<string>('');
+  const [busy, setBusy] = useState<string | null>(null);
   const pickFrom = (f: Feature, from: string) => {
     const keys = keysOf(f.properties[from]);
     const listed = picks.listed();
@@ -58,6 +65,8 @@ export function WatchboxView({ props, ctx }: ComponentProps<WatchboxProps>) {
         + (unlisted.length ? ` Not in the table, so left out: ${unlisted.join(', ')}.` : '')
         + (past.length ? ` At most ${MAX_PICKED} at a time, so left out: ${past.join(', ')}.` : '');
     picks.set(shown, said);
+    // surface a visible inline hint when devices could not be picked (e.g. alert belongs to another dataset not on screen)
+    setPickNote(!shown.length || unlisted.length ? said : '');
   };
   const doneKey = JSON.stringify(props.done ?? null);
   const done = useMemo(() => watchboxDone(props.done), [doneKey]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -96,9 +105,10 @@ export function WatchboxView({ props, ctx }: ComponentProps<WatchboxProps>) {
       const arrived = ids.filter(id => !seen.current!.has(id));
       arrived.forEach(id => seen.current!.add(id));
       if (arrived.length) {
-        const scrolled = (list.current?.scrollTop ?? 0) > 4;
+        const scrolled = (list.current?.scrollTop ?? 0) > 24;
         if (scrolled) setPending(n => n + arrived.length);
         else {
+          if (list.current) list.current.scrollTop = 0;
           setFresh(prev => new Set([...prev, ...arrived]));
           setTimeout(() => setFresh(prev => { const next = new Set(prev); arrived.forEach(id => next.delete(id)); return next; }), ARRIVAL_MS);
         }
@@ -131,6 +141,7 @@ export function WatchboxView({ props, ctx }: ComponentProps<WatchboxProps>) {
     <div className="as-watchbox" data-component="Watchbox" data-rows={rows.length}>
       {area ? <p className="as-watchbox-area bma-muted bma-small">Watching {area.label || 'an area'}: {rows.length} inside.</p> : null}
       {stale ? <p className="as-watchbox-stale bma-small" role="status">{stale}</p> : null}
+      {pickNote ? <p className="as-watchbox-note bma-small" role="status"><span>{pickNote}</span> <button type="button" className="bma-btn" aria-label="Dismiss note" onClick={() => setPickNote('')}>×</button></p> : null}
       {pending ? <button type="button" className="bma-btn as-watchbox-new" onClick={showNew}>{pending} new</button> : null}
       {rows.length ? (
         <ol ref={list} className="as-watchbox-list" aria-label={'watching ' + waiting} onScroll={e => { if ((e.currentTarget.scrollTop ?? 0) <= 4 && pending) setPending(0); }}>
@@ -156,9 +167,19 @@ export function WatchboxView({ props, ctx }: ComponentProps<WatchboxProps>) {
                   </span>
                   <span className="as-visually-hidden">: show on the map</span>
                 </button>
-                {shown.length ? <span className="as-watchbox-actions">{shown.map(a => (
-                  <button key={a.name} type="button" className="bma-btn" data-pick={a.from ? '' : undefined} onClick={() => (a.from ? pickFrom(f, a.from) : ctx.dispatch(a.name, { id: f.id, kind: f.kind }))}>{a.label}</button>
-                ))}</span> : null}
+                {shown.length ? <span className="as-watchbox-actions">{shown.map(a => {
+                  const key = `${f.id}|${a.name}`;
+                  return (
+                    <button key={a.name} type="button" className="bma-btn" data-pick={a.from ? '' : undefined} aria-busy={busy === key || undefined}
+                      onClick={() => {
+                        if (a.from) { pickFrom(f, a.from); return; }
+                        setBusy(key);
+                        ctx.dispatch(a.name, { id: f.id, kind: f.kind });
+                        if (a.open) frame?.openPage?.(a.open.page, a.open.tab);
+                        setTimeout(() => setBusy(prev => (prev === key ? null : prev)), 250);
+                      }}>{a.label}</button>
+                  );
+                })}</span> : null}
               </li>
             );
           })}

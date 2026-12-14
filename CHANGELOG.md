@@ -2,7 +2,22 @@
 
 What changed in the open React renderer, newest first.
 
-## Unreleased: 0.7.0
+## Unreleased: 0.8.0
+
+- **Hardening from the renderer audit of 2026-12-13** (2026-12-14).
+  - **Containment** (`renderer/ErrorBoundary.tsx`): each surface and each component node sits in an error boundary. A component that throws while it renders, or from a hook or effect, draws a notice (`role="alert"`) naming its type and id. Its siblings, the navigation and the other surfaces keep working, `onProblem` hears the fault, and a new version of the component's properties gets a fresh try. `ErrorBoundary`, `faultText` and `FaultContext` are exported.
+  - **Markdown inline code** (F1): a `code` span draws verbatim in `<code>`; it was dropped. An ordered list keeps its `start`.
+  - **`Chart`'s hooks** (F2): one subscription over every series' path (`usePaths`, now beside `useData` and exported), so a chart whose series count changes no longer breaks React's hook order.
+  - **One context per component** (F5): `ctxOf()` is memoized per component, so `useData`, `useArrived`, a map's paths and the picks subscribe once rather than on every render.
+  - **Custom properties** (F6): the stylesheet reads only properties the look defines (`--bma-color-line`, `--bma-radius`, `--bma-color-good`, `--bma-color-warning`), the draw control's `--as-draw-reserve` is set where it is read, and the picked swatch's ring takes the surface colour.
+  - **GeoLayout windows under the bar** (F12): the stage is a stacking context of its own, so a raised window no longer covers `FeatureSearch`'s results.
+  - **Goldens out of the main entry** (F8): `GOLDENS` moved to `@agentspaces/a2ui-react/gallery` (`dist/gallery/index.js`). `Gallery` loads them on first use when a page passes none. `dist/index.js` went from 254,650 to 166,343 bytes (66,451 to 56,850 gzipped). Breaking for a page that imported `GOLDENS` from the main entry: import it from `/gallery`.
+  - **The gallery page registers the blocks** (F7), so its Mermaid, graph, chart and table blocks draw.
+  - The generated props mark a component its catalog deprecates with `@deprecated` (Chart, Map, Graph, Conversation, ChatInput, FileShare). `Menu.items[].checked` is `boolean | {"@path"}`.
+  - The frame-rate probe clears the stored map views between scenes: the hex scene opened on the map scene's kept view and drew nothing in the middle.
+  - 418 tests (`test/error-boundary.test.mjs`, `test/hardening.test.mjs` new).
+
+- **A Mermaid diagram in the page's look** (2026-12-12): the sanitizer removes Mermaid's own `<style>` (a diagram could carry CSS in), so its shapes drew in SVG's black with their labels hidden. The stylesheet now draws Mermaid's shapes, lines, arrowheads and labels in the page's colours (`.as-block-mermaid`); Mermaid measures labels in the same font (`MERMAID_FONT`); the SVG keeps its own width (`naturalWidth`, from its viewBox) and still shrinks on a narrow page; node labels are centred. `npm run blocks` now checks the drawing too: shapes not black, labels apart from shapes, each label inside its shape and centred, the natural width.
 
 - **The blocks of an answer** (2026-12-12): the open `agentspaces-blocks` catalog, drawn here. A Chat's `blocks` names the fence languages its Markdown answers draw with reviewed components: `code` (highlight.js, any language), `mermaid` (Mermaid at the strict level, no HTML labels, `layout: dagre`, at most 500 edges, its SVG through `sanitizeSvg`, DOMPurify's SVG profile with no script, style, handler or foreign HTML), `deps` and `graph` (a dependency graph, one column per depth, its edges as a list), `chart` (a Visualize spec with its rows), `csv` and `table` (the first 500 rows), and `image` (a Markdown image `file:<id>` of the page's files; any other address stays words with the address). A block past its renderer's size, one that does not read, or one whose drawing throws draws as code with the reason. `registerBlockRenderer`, `BlocksContext`, `BlockFence`, and each pack's parser. Mermaid, highlight.js and DOMPurify are optional peers loaded on first use; no bundle carries Mermaid's ELK layout (`tools/no-elk.mjs`). `tools/blocks-check.mjs` (`npm run blocks`) checks Mermaid, the sanitizer and the highlighter in headless Chrome. 402 tests (`test/blocks.test.mjs` new).
 
@@ -172,7 +187,7 @@ What changed in the open React renderer, newest first.
   - **The FeatureCard's Copy id** shows the id to copy by hand where the page has no clipboard (a page over plain http).
   - **The FeatureSearch.** Enter pressed right after typing picks the first result of what was typed, not the arrows' place in the previous list.
 
-## Unreleased: 0.6.0
+## 0.6.0 (released 2026-11-12)
 
 The first release of `@agentspaces/a2ui-react` on npm, from its own repository. It draws the catalogs of `agentspaces-a2ui` 0.6.0 over `@a2ui/react` and `@a2ui/web_core` 0.15.0.
 

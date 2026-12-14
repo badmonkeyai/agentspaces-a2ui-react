@@ -113,7 +113,7 @@ let propsTs = header + `/** The properties of each open component as its catalog
 for (const id of Object.keys(catalogs)) {
   for (const [name, spec] of Object.entries(catalogs[id].components)) {
     const req = new Set(spec.required || []);
-    propsTs += `\n/** ${id}: ${(spec.description || '').replace(/\*\//g, '* /')} */\nexport interface ${name}Props {\n  id: string;\n  component: ${JSON.stringify(name)};\n`;
+    propsTs += `\n/** ${id}: ${(spec.description || '').replace(/\*\//g, '* /')}${spec.deprecated === true ? '\n * @deprecated the catalog marks it deprecated: use its current replacement.' : ''} */\nexport interface ${name}Props {\n  id: string;\n  component: ${JSON.stringify(name)};\n`;
     // A2UI 1.0's component definitions name the component as a const; the interface writes it above
     for (const [k, v] of Object.entries(spec.properties || {})) if (!ENVELOPE.has(k)) propsTs += `  ${key(k)}${req.has(k) ? '' : '?'}: ${tsType(v, catalogs[id])};${v.description ? '   // ' + v.description : ''}\n`;
     propsTs += `  [extra: string]: unknown;\n}\n`;

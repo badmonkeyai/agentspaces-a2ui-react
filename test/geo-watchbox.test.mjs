@@ -4,7 +4,7 @@
 // drawn and entered; row actions; the empty and stopped feeds.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mount, click, draw, React, ui } from './setup.mjs';
+import { mount, click, draw, React, ui, GOLDENS } from './setup.mjs';
 
 const now = Date.now();
 const iso = ms => new Date(now - ms).toISOString();
@@ -244,7 +244,7 @@ test('sort keeps a property\'s order in place of newest first: numbers by value,
 });
 
 test('the sorted golden lists the highest score first', async () => {
-  const g = ui.GOLDENS.find(x => x.name === 'Watchbox' && x.state === 'sorted');
+  const g = GOLDENS.find(x => x.name === 'Watchbox' && x.state === 'sorted');
   const { container, unmount } = await draw(g.envelopes);
   assert.deepEqual([...container.querySelectorAll('.as-watchbox-row')].map(r => r.dataset.feature), ['pl2', 'pl3', 'pl1']);
   await unmount();

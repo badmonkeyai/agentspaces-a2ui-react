@@ -93,6 +93,8 @@ export const DataTable = define<DataTableProps>('DataTable', ({ props, ctx }) =>
   // several row buttons (GEO-D-07), beside the one rowAction; one with pick sets the pick set instead (GEO-D-10)
   const rowActions = Array.isArray(props.rowActions) ? props.rowActions.filter(a => a && typeof a.action === 'string' && a.action && typeof a.label === 'string' && a.label.trim()) : [];
   const pickFromOf = (a: { pick?: unknown }) => { const p = a.pick as { from?: unknown; map?: unknown; dispatch?: unknown } | undefined; return p && typeof p === 'object' && typeof p.from === 'string' && p.from ? { from: p.from, map: typeof p.map === 'string' && p.map ? p.map : undefined, dispatch: p.dispatch === true } : undefined; };
+  const openOf = (a: { open?: unknown }) => { const o = a.open as { page?: unknown; tab?: unknown } | undefined; return o && typeof o === 'object' && typeof o.page === 'string' && o.page ? { page: o.page, tab: typeof o.tab === 'string' && o.tab ? o.tab : undefined } : undefined; };
+  const [busy, setBusy] = useState<string | null>(null);
   const pickActions = rowActions.some(a => pickFromOf(a));
   const lead = (r: Record<string, unknown>) => (columns[0] ? format(r[columns[0].key], columns[0].format).trim() : '');
   // select (GEO-D-06): the pick set of the map the table names, else the GeoLayout's
@@ -240,9 +242,17 @@ export const DataTable = define<DataTableProps>('DataTable', ({ props, ctx }) =>
                 {columns.map((c, j) => <td key={c.key} className={isNum(c) ? 'num' : long.has(c.key) ? 'as-long' : ''} title={Array.isArray(r[c.key]) && (r[c.key] as unknown[]).length > LIST_MAX ? (r[c.key] as unknown[]).map(fmt).join('; ') : undefined}>{j === 0 && focusable && sel && typeof r[sel.focus!] === 'string' && r[sel.focus!]
                   ? <button type="button" className="as-geo-link" aria-label={`Go to ${name} on the map`} onClick={() => focusOn(r)}>{format(r[c.key], c.format)}</button> : cell(r[c.key], c.format)}</td>)}
                 {props.rowAction ? <td><button type="button" className="bma-btn" aria-label={rowName(r)} onClick={() => ctx.dispatch(props.rowAction, { row: r })}>{action}</button></td> : null}
-                {rowActions.length ? <td className="as-row-actions">{rowActions.map(a => { const pk = pickFromOf(a);
-                  return <button key={a.action} type="button" className="bma-btn" data-pick={pk ? '' : undefined} aria-label={name ? `${a.label.trim()} ${name}` : a.label.trim()}
-                    onClick={() => { if (pk) pickRow(r, pk.from, pk.dispatch); if (!pk || pk.dispatch) ctx.dispatch(a.action, { row: r }); }}>{a.label.trim()}</button>; })}</td> : null}
+                {rowActions.length ? <td className="as-row-actions">{rowActions.map(a => { const pk = pickFromOf(a); const op = openOf(a); const bk = `${first + i}|${a.action}`;
+                  return <button key={a.action} type="button" className="bma-btn" data-pick={pk ? '' : undefined} aria-busy={busy === bk || undefined} aria-label={name ? `${a.label.trim()} ${name}` : a.label.trim()}
+                    onClick={() => {
+                      if (pk) pickRow(r, pk.from, pk.dispatch);
+                      if (!pk || pk.dispatch) {
+                        setBusy(bk);
+                        ctx.dispatch(a.action, { row: r });
+                        setTimeout(() => setBusy(prev => (prev === bk ? null : prev)), 250);
+                      }
+                      if (op) frame?.openPage?.(op.page, op.tab);
+                    }}>{a.label.trim()}</button>; })}</td> : null}
               </tr>; })}
             {virtual && last < paged.length ? <tr aria-hidden="true"><td colSpan={span} style={{ height: (paged.length - last) * ROW_H, padding: 0, border: 0 }} /></tr> : null}
             {!paged.length ? <tr><td colSpan={span} className="bma-muted" aria-busy={tableState === 'loading' || undefined}>{tableState === 'loading' ? 'Loading the rows…'

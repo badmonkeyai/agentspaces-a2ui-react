@@ -460,6 +460,16 @@ export async function createGeoMap(container: HTMLElement, options: { view: GeoV
         .map(d => ({ key: d.key, position: d.position, label: d.label, dy: d.look.size * 0.6, lit: d.id === o.selected, severity: d.severity, at: d.at,
           ...(quietAll || (l.labelIds && !l.labelIds.has(d.id)) ? { quiet: true } : {}) }));
       if (labelled.length) { chips.push({ id: id + '-labels', data: labelled, transitions: t }); ranks.push(...labelled); }
+      // named non-hex polygons (e.g. saved fences) show a label chip at their anchor unless the layer is a faint extent outline
+      const polyChips: Chip[] = shapes.filter(f => !f.hex && f.label && (f.geometry.type === 'Polygon' || f.geometry.type === 'MultiPolygon') && (looks.get(f.id)?.opacity ?? 0) > 0.05)
+        .flatMap(f => {
+          const at = anchorOf(f);
+          if (!at) return [];
+          const c: Chip & { severity?: string; at?: string } = { key: `${l.index}|poly|${f.id}`, position: at, label: f.label, dy: 0, lit: f.id === o.selected,
+            severity: f.severity, at: f.at, ...(quietAll || (l.labelIds && !l.labelIds.has(f.id)) ? { quiet: true } : {}) };
+          return [c];
+        });
+      if (polyChips.length) { chips.push({ id: id + '-poly-labels', data: polyChips }); ranks.push(...polyChips); }
     }
     // one chip per picked key, at any zoom, bordered in its hue: on its route, else its first point (GEO-M-10)
     const pickChips: Chip[] = (o.picks?.chips ?? []).flatMap(c => {

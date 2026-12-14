@@ -70,7 +70,14 @@ export function HeatmapView({ props, ctx, rows, state, path }: { props: Visualiz
   if (!spec.row) return shell(<p className="bma-muted" role="status">A heatmap names its row column.</p>);
   if (missing.length) return shell(<p className="bma-muted" role="status">{missing.map(c => `No column ${c} in the table.`).join(' ')}</p>);
   if (!rows.length) return shell(<p className="bma-muted">No rows yet.</p>);
-  const textOf = (c: HeatCell | undefined, x: string, y: string, facet: string) => `${facet ? facet + ', ' : ''}${y} ${x}: ${c ? fmt(c.value) + unit : 'no data'}`;
+  const cellLabelCol = typeof props.cellLabel === 'string' && props.cellLabel ? props.cellLabel : undefined;
+  const cellOpen = props.cellOpen && typeof props.cellOpen === 'object'
+    ? { page: typeof props.cellOpen.page === 'string' && props.cellOpen.page ? props.cellOpen.page : undefined, tab: typeof props.cellOpen.tab === 'string' && props.cellOpen.tab ? props.cellOpen.tab : undefined } : undefined;
+  const textOf = (c: HeatCell | undefined, x: string, y: string, facet: string) => {
+    const place = c && cellLabelCol ? c.rows[0]?.[cellLabelCol] : undefined;
+    const extra = typeof place === 'string' && place.trim() ? ` — ${place.trim()}` : '';
+    return `${facet ? facet + ', ' : ''}${y} ${x}${extra}: ${c ? fmt(c.value) + unit : 'no data'}`;
+  };
   const click = (c: HeatCell) => {
     const row = c.rows[0];
     if (selectedPath && selects(selected, c, spec)) { ctx.set(selectedPath, null); return; }   // the second click clears, and does nothing else
@@ -81,6 +88,7 @@ export function HeatmapView({ props, ctx, rows, state, path }: { props: Visualiz
       else if (map) { const st = geoState(map); ctx.set(st.selected, id); ctx.set(st.focus, { id, seq: Date.now() }); }
     }
     if (typeof props.cellAction === 'string' && props.cellAction) ctx.dispatch(props.cellAction, { row, x: c.x, y: c.y, value: c.value, ...(spec.facet ? { facet: c.facet } : {}) });
+    if (cellOpen && (cellOpen.page || cellOpen.tab)) frame?.openPage?.(cellOpen.page ?? ctx.surfaceId, cellOpen.tab);
   };
   // the keys act in the grid the cell is in: each facet is its own grid, its own tab stop at the active position
   const onKey = (e: ReactKeyboardEvent<HTMLElement>, c: HeatCell | undefined, fi: number) => {

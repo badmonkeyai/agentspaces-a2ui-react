@@ -54,10 +54,15 @@ function homeOf(props: GeoMapProps): GeoView | undefined {
 /**
  * Writes the selection, and dispatches the design's select action with the feature's id and kind; a hex layer's hexagon
  * (srad/agentspaces-geo.md GEO-M-11) adds its hex id, its centre as [longitude, latitude] and the row it draws.
+ * When {@code hexOnly} is true, the action and optional window open target fire only for hex features.
  */
-export function select(ctx: Ctx, path: string, id: string | undefined, action?: string, kind?: string, feature?: Feature) {
+export function select(ctx: Ctx, path: string, id: string | undefined, action?: string, kind?: string, feature?: Feature,
+                       hexOnly = false, open?: { page: string; tab?: string }, openPage?: (page: string, tab?: string) => void) {
   ctx.set(path, id ?? '');
-  if (id && action) ctx.dispatch(action, { id, kind: kind ?? '', ...(feature?.hex ? { hex: feature.hex.id, centre: feature.hex.centre, row: feature.hex.row } : {}) });
+  if (!id) return;
+  if (hexOnly && !feature?.hex) return;
+  if (action) ctx.dispatch(action, { id, kind: kind ?? '', ...(feature?.hex ? { hex: feature.hex.id, centre: feature.hex.centre, row: feature.hex.row } : {}) });
+  if (open?.page) openPage?.(open.page, open.tab);
 }
 
 /** The order N steps through a map's features: by label, then id, so the same features step the same way. */
@@ -184,12 +189,15 @@ export function GeoMapView({ props, ctx }: ComponentProps<GeoMapProps>) {
     }, 0);
     return () => { alive = false; clearTimeout(timer); adapter.current?.dispose(); adapter.current = null; };
   }, [mode, base.name]);
+  const selectHexOnly = props.selectHexOnly === true;
+  const selectOpen = props.selectOpen && typeof props.selectOpen === 'object' && typeof props.selectOpen.page === 'string' && props.selectOpen.page
+    ? { page: props.selectOpen.page, tab: typeof props.selectOpen.tab === 'string' && props.selectOpen.tab ? props.selectOpen.tab : undefined } : undefined;
   useEffect(() => {
     const a = adapter.current;
     if (status !== 'map' || !a) return;
     a.setFeatures(layers, { kinds, hidden, selected, follow, transition, status: tokens.color.status, overlays: frame?.overlays, accent: tokens.color.accent,
       picks: pickLayers ? { hue: pickView.hue, chips: pickView.chips, dimmed: pickView.dimmed } : undefined, insets: insets.current, quietLabels,
-      onSelect: id => { if (!drawing.current) select(ctx, state.selected, id, props.selectAction, id ? allFeatures.get(id)?.feature.kind : undefined, id ? allFeatures.get(id)?.feature : undefined); } });
+      onSelect: id => { if (!drawing.current) select(ctx, state.selected, id, props.selectAction, id ? allFeatures.get(id)?.feature.kind : undefined, id ? allFeatures.get(id)?.feature : undefined, selectHexOnly, selectOpen, frame?.openPage); } });
     // fitted only once a fit happened: a map in a hidden page or window has no size yet, and fits when it gets one; a
     // fly the person just asked for counts as the fit
     if (!fitted.current && flewLately()) fitted.current = true;
@@ -245,9 +253,9 @@ export function GeoMapView({ props, ctx }: ComponentProps<GeoMapProps>) {
   // a watchbox's row in another window focuses a feature here (GEO-W-03)
   useEffect(() => frame?.onFocus(id => {
     if (!allFeatures.has(id)) return;   // a graph's node that is not one of this map's features
-    select(ctx, state.selected, id, props.selectAction, allFeatures.get(id)?.feature.kind, allFeatures.get(id)?.feature);
+    select(ctx, state.selected, id, props.selectAction, allFeatures.get(id)?.feature.kind, allFeatures.get(id)?.feature, selectHexOnly, selectOpen, frame?.openPage);
     ctx.set(state.focus, { id, seq: Date.now() });
-  }), [frame, allFeatures, state.selected, state.focus]);
+  }), [frame, allFeatures, state.selected, state.focus, selectHexOnly]);
   // a search's pick, a watchbox's row or a card's Centre: fly to the feature (GEO-S-02, GEO-W-03); one outside the time
   // window moves the window to end at its time (or to every time, when its time does not parse), so the map shows it
   useEffect(() => {
@@ -287,7 +295,7 @@ export function GeoMapView({ props, ctx }: ComponentProps<GeoMapProps>) {
     if (!shown.length) { setSaid('No features shown.'); return; }
     const at = selected ? shown.findIndex(f => f.id === selected) : -1;
     const next = shown[e.shiftKey ? (at <= 0 ? shown.length - 1 : at - 1) : (at + 1) % shown.length];
-    select(ctx, state.selected, next.id, props.selectAction, next.kind, next);
+    select(ctx, state.selected, next.id, props.selectAction, next.kind, next, selectHexOnly, selectOpen, frame?.openPage);
     setSaid(`${next.label || next.id}, ${next.kind}${next.severity ? ', ' + next.severity : ''}: ${shown.indexOf(next) + 1} of ${shown.length}. Enter shows it.`);
   };
   const toggle = (index: number) => {

@@ -70,8 +70,21 @@ export function layoutLabels(ranked: readonly PlacedLabel[], width: number, heig
       const inside = l.x >= area.left && l.x <= area.right && l.y >= area.top && l.y <= area.bottom;
       const dx = !inside ? 0 : b.left < area.left ? area.left - b.left : b.right > area.right ? Math.max(area.left - b.left, area.right - b.right) : 0;
       // past the foot the chip goes above its point instead of below it
-      const dy = !inside || b.bottom <= area.bottom ? 0 : -(b.bottom - b.top) - 2 * l.dy;
-      if (dx || dy) { shift.set(l.key, [dx, dy]); b = { left: b.left + dx, right: b.right + dx, top: b.top + dy, bottom: b.bottom + dy }; }
+      let dy = !inside || b.bottom <= area.bottom ? 0 : -(b.bottom - b.top) - 2 * l.dy;
+      b = { left: b.left + dx, right: b.right + dx, top: b.top + dy, bottom: b.bottom + dy };
+      // fan out stacked always-shown chips (e.g. multiple picked devices at identical coordinates, §10.13)
+      const h = b.bottom - b.top;
+      const overlaps = (box: typeof b) => placed.some(p => box.left < p.right + gap && box.right + gap > p.left && box.top < p.bottom + gap && box.bottom + gap > p.top);
+      if (overlaps(b)) {
+        const step = h + gap;
+        for (let i = 1; i <= 8; i++) {
+          const down = { left: b.left, right: b.right, top: b.top + i * step, bottom: b.bottom + i * step };
+          if (down.bottom <= area.bottom && !overlaps(down)) { dy += i * step; b = down; break; }
+          const up = { left: b.left, right: b.right, top: b.top - i * step, bottom: b.bottom - i * step };
+          if (up.top >= area.top && !overlaps(up)) { dy -= i * step; b = up; break; }
+        }
+      }
+      if (dx || dy) shift.set(l.key, [dx, dy]);
     } else {
       if (b.left < area.left || b.right > area.right || b.top < area.top || b.bottom > area.bottom) continue;
       if (placed.some(p => b.left < p.right + gap && b.right + gap > p.left && b.top < p.bottom + gap && b.bottom + gap > p.top)) continue;

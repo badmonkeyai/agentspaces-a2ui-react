@@ -27,6 +27,7 @@
 // item of the bar's menu, through the frame's menu slot, so the menu row is drawn when a map fills that slot too.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { useBarClaim } from './frame';
+import { useNarrowerThan } from './size';
 import { Icon, ICONS } from './icons';
 
 /** A layout's kicker above the bar's title: its words when it has some, else nothing. */
@@ -129,6 +130,8 @@ export interface GeoFrame {
   listKeys?(source: string, keys: readonly string[] | undefined): void;
   /** The keys the select tables of the layout hold, or nothing when no select table is drawn. */
   listed?(): ReadonlySet<string> | undefined;
+  /** Opens and raises one of the layout's windows, optionally activating a tab by its visible title. */
+  openPage?(page: string, tab?: string): void;
 }
 
 /** A docked window's place, its height, and its width where the stage made it narrower than its own. */
@@ -282,15 +285,23 @@ export function fitRect(r: { x: number; y: number; w: number; h: number }, stage
 }
 
 /**
- * How wide a window holding a table needs to be: nothing without a table, else at least TABLE_MIN_W, and as much wider
- * than the window is now as the widest table runs past the box it sits in.
+ * How wide a window holding a table or multi-tab bar needs to be: measures tables and `[role="tablist"]` strips so a
+ * window whose default tab holds charts (like Patterns) still opens wide enough to show all of its tabs without clipping.
  */
 export function tableNeed(body: HTMLElement, width: number): number {
   const tables = body.querySelectorAll('table');
-  if (!tables.length) return 0;
+  const tablists = body.querySelectorAll<HTMLElement>('[role="tablist"]');
+  if (!tables.length && !tablists.length) return 0;
   let over = 0;
   tables.forEach(t => { const box = t.parentElement; if (box && t.offsetWidth > 0) over = Math.max(over, t.offsetWidth - box.clientWidth); });
-  return Math.max(TABLE_MIN_W, Math.ceil(width + over));
+  let tabNeed = 0;
+  tablists.forEach(tl => {
+    const sw = tl.scrollWidth, cw = tl.clientWidth;
+    if (sw > 0 && cw > 0 && sw > cw) over = Math.max(over, sw - cw + 16);
+    if (sw > 0) tabNeed = Math.max(tabNeed, sw + 48);
+  });
+  if (!tables.length && over <= 0 && tabNeed <= width) return 0;
+  return Math.max(tables.length ? TABLE_MIN_W : Math.min(TABLE_MAX_W, tabNeed), Math.ceil(width + over));
 }
 
 /**
@@ -391,11 +402,13 @@ export interface GeoWindowProps {
   onChange(change: Partial<WindowState>): void;
   onRaise(): void;
   onClose(): void;
+  /** Optional request from another window's action to activate a tab by its visible title once open. */
+  tabRequest?: { tab: string; seq: number };
   children?: ReactNode;
 }
 
 /** One window over the map: a header to drag, fold and close it by, a body, and a corner to resize it from. */
-export function GeoWindow({ id, title, icon, state, docked, narrow, stage, onChange, onRaise, onClose, onFit, fitContent, children }: GeoWindowProps) {
+export function GeoWindow({ id, title, icon, state, docked, narrow, stage, onChange, onRaise, onClose, onFit, fitContent, tabRequest, children }: GeoWindowProps) {
   const drag = useRef<{ kind: 'move' | 'size'; x: number; y: number; from: WindowState; moved: boolean } | null>(null);
   const [live, setLive] = useState<Partial<WindowState> | null>(null);
   const placed = docked && state.dock !== 'free' ? docked : undefined;
@@ -410,6 +423,22 @@ export function GeoWindow({ id, title, icon, state, docked, narrow, stage, onCha
   // how wide its tables need it, measured again as its content changes (once a frame at most)
   const section = useRef<HTMLElement | null>(null);
   const body = useRef<HTMLDivElement | null>(null);
+  // activate a requested tab by its visible title when another window's action opens this window to a specific tab
+  useEffect(() => {
+    if (!state.open || !tabRequest?.tab || !body.current) return undefined;
+    const want = tabRequest.tab.trim().toLowerCase();
+    const pick = () => {
+      const tabs = body.current?.querySelectorAll<HTMLElement>('[role="tab"]');
+      if (!tabs?.length) return false;
+      const hit = [...tabs].find(t => (t.textContent ?? '').trim().toLowerCase() === want);
+      if (!hit) return false;
+      if (hit.getAttribute('aria-selected') !== 'true') hit.click();
+      return true;
+    };
+    if (pick()) return undefined;
+    const timer = setTimeout(pick, 50);
+    return () => clearTimeout(timer);
+  }, [state.open, tabRequest?.seq, tabRequest?.tab]);
   const fit = useRef(onFit);
   fit.current = onFit;
   const fits = Boolean(onFit);
@@ -477,18 +506,6 @@ export function GeoWindow({ id, title, icon, state, docked, narrow, stage, onCha
   );
 }
 
-/** Whether the page is narrower than {@code px}, following the window's resizes. */
-function useNarrow(px: number): boolean {
-  const read = () => typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth < px;
-  const [narrow, setNarrow] = useState(read);
-  useEffect(() => {
-    const on = () => setNarrow(read());
-    window.addEventListener('resize', on);
-    return () => window.removeEventListener('resize', on);
-  }, [px]); // eslint-disable-line react-hooks/exhaustive-deps
-  return narrow;
-}
-
 /** The size of an element, following its resizes. */
 function useSize(el: HTMLElement | null): { width: number; height: number } {
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -513,7 +530,9 @@ export function GeoPages({ surfaces, render, layout, title, lede, persist }: { s
   const [menuSlot, setMenuSlot] = useState<HTMLElement | null>(null);
   const [detailsSlot, setDetailsSlot] = useState<HTMLElement | null>(null);
   const stage = useSize(stageEl);
-  const narrow = useNarrow(NARROW_PX);
+  // narrow by the layout's own width (it fills its container), so it reads the same in a preview or an MCP App's frame
+  const [rootEl, setRootEl] = useState<HTMLElement | null>(null);
+  const narrow = useNarrowerThan(rootEl, NARROW_PX);
   const { states, update, raise, raiseOver } = useWindowStates(specs, key, stage);
   const bar = useRef<HTMLElement | null>(null);
   const map = useRef<HTMLElement | null>(null);
@@ -557,6 +576,16 @@ export function GeoPages({ surfaces, render, layout, title, lede, persist }: { s
     update(page, { open, folded: false });
     if (open) raise(page);
   };
+  const [tabTarget, setTabTarget] = useState<{ page: string; tab: string; seq: number } | null>(null);
+  const openPage = useCallback((page: string, tab?: string) => {
+    if (order.includes(page)) {
+      update(page, { open: true, folded: false });
+      raise(page);
+    }
+    if (tab && tab.trim()) {
+      setTabTarget(prev => ({ page, tab: tab.trim(), seq: (prev?.seq ?? 0) + 1 }));
+    }
+  }, [order.join('\n'), update, raise]); // eslint-disable-line react-hooks/exhaustive-deps
   // F6 and Shift+F6 move between the bar, the map and each open window, topmost first (GEO-L-06)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -602,12 +631,12 @@ export function GeoPages({ surfaces, render, layout, title, lede, persist }: { s
   const openKey = order.filter(p => states[p]?.open).join('\n');
   const openPages = useMemo(() => (openKey ? openKey.split('\n') : []), [openKey]);
   const frame = useMemo<GeoFrame>(() => ({ searchSlot, menuSlot, detailsSlot, persist: key, stage, narrow, focus, onFocus, overlays, setOverlay, raiseOver, setDetails, detailsAt, fitDetails, insets: frameInsets,
-    openPages, picked, setPicked, pickSaid, listKeys, listed }),
-    [searchSlot, menuSlot, detailsSlot, key, stage, narrow, focus, onFocus, overlays, setOverlay, raiseOver, detailsAt, fitDetails, frameInsets, openPages, picked, setPicked, pickSaid, listKeys, listed]);
+    openPages, picked, setPicked, pickSaid, listKeys, listed, openPage }),
+    [searchSlot, menuSlot, detailsSlot, key, stage, narrow, focus, onFocus, overlays, setOverlay, raiseOver, detailsAt, fitDetails, frameInsets, openPages, picked, setPicked, pickSaid, listKeys, listed, openPage]);
   const rest = surfaces.filter(s => s !== layout.map && !order.includes(s));
   return (
     <GeoFrameContext.Provider value={frame}>
-      <div className={`as-geo-layout${narrow ? ' narrow' : ''}`}>
+      <div ref={setRootEl} className={`as-geo-layout${narrow ? ' narrow' : ''}`}>
         <header ref={bar} className="as-geo-bar" tabIndex={-1} aria-label="App bar">
           <div className="as-geo-title">{kickerOf(layout.kicker)}<b>{title ?? ''}</b>{lede ? <span className="as-geo-lede">{lede}</span> : null}</div>
           <div className="as-geo-search" ref={setSearchSlot} />
@@ -615,7 +644,7 @@ export function GeoPages({ surfaces, render, layout, title, lede, persist }: { s
           <nav className="as-geo-menu" aria-label="Windows" data-windows={specs.length}>
             {specs.map(s => (
               <button key={s.page} type="button" className={`as-geo-menu-item${states[s.page]?.open ? ' open' : ''}`} aria-pressed={Boolean(states[s.page]?.open)}
-                title={(states[s.page]?.open ? 'Close ' : 'Open ') + s.label} onClick={() => toggle(s.page)}>
+                title={(states[s.page]?.open ? 'Close ' : 'Open ') + s.label} onClick={e => { const closing = Boolean(states[s.page]?.open); toggle(s.page); if (closing) e.currentTarget.blur(); }}>
                 {/* the label under its icon at every width; a name outside the icon set draws the window glyph */}
                 <Icon name={s.icon && ICONS.includes(s.icon) ? s.icon : 'window'} /><span className="as-geo-menu-label">{s.label}</span>
               </button>
@@ -629,6 +658,7 @@ export function GeoPages({ surfaces, render, layout, title, lede, persist }: { s
           {specs.map(s => (
             <GeoWindow key={s.page} id={s.page} title={s.label} icon={s.icon} narrow={narrow} stage={stage}
               state={narrow && sheet !== s.page ? { ...fitted[s.page], open: false } : fitted[s.page]} docked={docked[s.page]}
+              tabRequest={tabTarget?.page === s.page ? tabTarget : undefined}
               onChange={change => update(s.page, change)} onRaise={() => raise(s.page)} onClose={() => update(s.page, { open: false })} onFit={fitOf(s.page)}>
               {render(s.page)}
             </GeoWindow>

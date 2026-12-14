@@ -37,6 +37,10 @@
       "types": "./dist/types/src/elements/index.d.ts",
       "default": "./dist/elements.js"
     },
+    "./gallery": {
+      "types": "./dist/types/src/gallery.d.ts",
+      "default": "./dist/gallery/index.js"
+    },
     "./style.css": "./dist/a2ui-react.css",
     "./package.json": "./package.json"
   },

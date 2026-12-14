@@ -11,6 +11,7 @@ import { Catalog, type ComponentApi, type FunctionImplementation } from '@a2ui/w
 import { basicCatalog } from '@a2ui/web_core/v1_0';
 import { OPEN_IMPLEMENTATIONS } from '../generated/registry';
 import type { Implementation } from './implementation';
+import { CLIENT_FUNCTIONS, CLIENT_FUNCTIONS_CATALOG } from './functions';
 
 const registered: Record<string, Record<string, Implementation>> = Object.fromEntries(Object.entries(OPEN_IMPLEMENTATIONS).map(([id, impls]) => [id, { ...impls }]));
 /**
@@ -31,7 +32,9 @@ export function registerComponents(catalogId: string, implementations: Record<st
   built = undefined;
 }
 
-const deviceFunctions: Record<string, FunctionImplementation[]> = {};
+// the client functions agentspaces-viz declares (setValue, toggleFilter, openPage, sequence and the rest): every catalog
+// that draws its components runs them too
+const deviceFunctions: Record<string, FunctionImplementation[]> = { [CLIENT_FUNCTIONS_CATALOG]: [...CLIENT_FUNCTIONS] };
 
 /**
  * Adds a host's renderer functions to a catalog (A2UI 1.0's catalog functions): functions that run on the device, such as a
@@ -71,6 +74,14 @@ export function catalogs(): Catalog<ComponentApi>[] {
   });
   built = [basicCatalog as unknown as Catalog<ComponentApi>, ...others];
   return built;
+}
+
+/**
+ * Whether a function runs in this renderer for a surface on the named catalog: one of the basic catalog's, or a device
+ * or client function registered for the catalog or a catalog it draws. Any other function is the drawing agent's.
+ */
+export function runsInRenderer(catalogId: string, fn: string): boolean {
+  return basicCatalog.functions.has(fn) || own(catalogId).some(c => (deviceFunctions[c] ?? []).some(f => f.name === fn));
 }
 
 /** Whether a surface on the named catalog draws a component: one of the basic catalog's, or one implemented for the catalog or a catalog it draws. */

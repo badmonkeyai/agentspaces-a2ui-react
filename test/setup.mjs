@@ -16,6 +16,8 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const React = await import('react');
 const { createRoot } = await import('react-dom/client');
 export const ui = await import('../dist/index.js');
+// the golden surfaces are the gallery entry's, not the main entry's (audit F8)
+export const { GOLDENS } = await import('../dist/gallery/index.js');
 // the geo drawings are a chunk a page loads on first use; the tests load it ahead, so a geo surface draws at once
 await ui.loadGeo();
 export { React };

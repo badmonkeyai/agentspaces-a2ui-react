@@ -19,7 +19,7 @@ const validate = md.validateLink.bind(md);
 md.validateLink = (url: string) => /^file:[A-Za-z0-9._~-]{1,160}$/.test(url.trim()) || validate(url);
 const TAGS: Record<string, string> = {
   paragraph: 'p', heading: 'h', bullet_list: 'ul', ordered_list: 'ol', list_item: 'li', strong: 'strong', em: 'em', s: 's',
-  blockquote: 'blockquote', code_inline: 'code', link: 'a', table: 'table', thead: 'thead', tbody: 'tbody', tr: 'tr', th: 'th', td: 'td', hr: 'hr',
+  blockquote: 'blockquote', link: 'a', table: 'table', thead: 'thead', tbody: 'tbody', tr: 'tr', th: 'th', td: 'td', hr: 'hr',
 };
 
 /** Markdown text as React elements; with {@code copy}, each code block carries a button that copies its code. */
@@ -79,6 +79,8 @@ function render(tokens: Token[], copy = false): ReactNode[] {
   for (const t of tokens) {
     if (t.type === 'inline' && t.children) { for (const n of render(t.children)) push(n); continue; }
     if (t.type === 'text') { push(t.content); continue; }
+    // an inline code span is one token with its text (nesting 0), so it is drawn here, verbatim (audit F1)
+    if (t.type === 'code_inline') { push(createElement('code', { key: key++ }, t.content)); continue; }
     if (t.type === 'softbreak' || t.type === 'hardbreak') { push(createElement('br', { key: key++ })); continue; }
     if (t.type === 'code_block' || t.type === 'fence') { push(createElement(Fence, { key: key++, code: t.content, info: t.type === 'fence' ? t.info : '', copy })); continue; }
     if (t.type === 'image') { push(createElement(Image, { key: key++, src: t.attrGet('src') ?? '', alt: t.content })); continue; }
@@ -86,6 +88,7 @@ function render(tokens: Token[], copy = false): ReactNode[] {
       const base = t.type.replace(/_open$/, '');
       const tag = base === 'heading' ? t.tag : (TAGS[base] ?? 'span');
       const attrs: Record<string, string> = {};
+      if (base === 'ordered_list') { const start = t.attrGet('start'); if (start && /^\d+$/.test(start) && start !== '1') attrs.start = start; }
       if (base === 'link') { const href = t.attrGet('href') ?? ''; if (/^(https?:|mailto:)/i.test(href)) { attrs.href = href; attrs.rel = 'noopener noreferrer'; attrs.target = '_blank'; } }
       stack.push({ tag, children: [], attrs });
     } else if (t.nesting === -1) {

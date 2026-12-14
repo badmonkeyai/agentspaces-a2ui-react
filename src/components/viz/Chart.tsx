@@ -7,7 +7,7 @@
 // from the look in fixed order by series position, never cycled; a legend for two series or more and direct labels
 // for four or fewer; thin marks with a surface gap; a hover layer with a tooltip; a table view beside it.
 import { useMemo, useState } from 'react';
-import { define, fmt, useData, type Ctx } from '../../renderer/implementation';
+import { define, fmt, usePaths, type Ctx } from '../../renderer/implementation';
 import { useLook } from '../../look/provider';
 import type { ChartProps } from '../../generated/props';
 import { band, compact, linear, numberOf } from '../../viz/scale';
@@ -20,7 +20,8 @@ const W = 640, H = 260, PAD = { l: 44, r: 12, t: 12, b: 28 };
 function useSeries(ctx: Ctx, props: ChartProps): Series[] {
   const { tokens } = useLook();
   const series = (props.series ?? []).slice(0, 8);
-  const data = series.map(s => useData<unknown>(ctx, s.path));
+  // one subscription over every series' path: a hook per series broke React's rules when the series count changed (audit F2)
+  const data = usePaths(ctx, series.map(s => s.path ?? ''));
   return useMemo(() => series.map((s, i) => {
     const v = data[i];
     const rows = Array.isArray(v) ? (v as Row[]) : v && typeof v === 'object' ? Object.values(v as Record<string, Row>) : [];
@@ -65,7 +66,7 @@ export const Chart = define<ChartProps>('Chart', ({ props, ctx }) => {
     plot = (
       <g>
         {rows.map((r, i) => { const v = numberOf(r.value); const x = String(r[xf] ?? ''); const y = String(r[yf] ?? '');
-          return <rect key={i} x={bx.x(x)} y={by.x(y)} width={bx.width} height={by.width} rx={2} fill={series[0].color} fillOpacity={0.15 + 0.85 * (v / max)}
+          return <rect key={i} x={bx.x(x)} y={by.x(y)} width={bx.width} height={by.width} rx={2} fill={series[0]?.color} fillOpacity={0.15 + 0.85 * (v / max)}
             onMouseEnter={() => setHover({ x: bx.x(x) + bx.width / 2, y: by.x(y), text: `${x} × ${y}: ${fmt(v)}` })} onMouseLeave={onLeave}><title>{`${x} × ${y}: ${fmt(v)}`}</title></rect>; })}
         <g className="axis">{xs.map(x => <text key={x} x={bx.x(x) + bx.width / 2} y={H - PAD.b + 14} textAnchor="middle">{x}</text>)}{ys.map(y => <text key={y} x={PAD.l - 6} y={by.x(y) + by.width / 2 + 4} textAnchor="end">{y}</text>)}</g>
       </g>

@@ -6,23 +6,14 @@
 // by the components that name the map (the card, the search, the layer menu), so each reads the same features the map
 // draws from the same paths.
 import { useEffect, useMemo, useState } from 'react';
-import { useArrived, useData, useRows, type Ctx } from '../renderer/implementation';
+import { useArrived, useData, usePaths, useRows, type Ctx } from '../renderer/implementation';
+
+// the values at several pointers: shared with the charts, so it lives beside useData
+export { usePaths };
 import { useLook } from '../look/provider';
 import { featureLayers, geoState, labelsSpecOf, type FeatureKindRow, type FeatureLayer, type FeatureLayerSpec } from '../viz/features';
 import { rowFilterOf } from '../viz/filter';
 import { lookRamp } from '../viz/ramp';
-
-/** The values at several pointers, re-rendered when any changes (one subscription per path, in order). */
-export function usePaths(ctx: Ctx, paths: readonly string[]): unknown[] {
-  const [values, setValues] = useState<unknown[]>(() => paths.map(p => ctx.get(p)));
-  const joined = paths.join('\u0000');
-  useEffect(() => {
-    setValues(paths.map(p => ctx.get(p)));
-    const offs = paths.map((p, i) => ctx.subscribe(p, v => setValues(prev => { const next = prev.slice(); next[i] = v; return next; })));
-    return () => offs.forEach(off => off());
-  }, [ctx, joined]);
-  return values;
-}
 
 /** A GeoMap's layer specs from its properties: the entries with a path. */
 export function specsOf(layers: unknown): FeatureLayerSpec[] {

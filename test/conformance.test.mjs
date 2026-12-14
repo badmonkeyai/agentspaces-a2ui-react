@@ -4,28 +4,28 @@
 // named in HOSTED.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { draw, ui } from './setup.mjs';
+import { draw, ui, GOLDENS } from './setup.mjs';
 
 const hosted = new Set(Object.values(ui.HOSTED).flat());
 /** The catalog aliases, each drawn by the component it names. */
 const DRAWN_AS = { Conversation: 'Chat', ChatInput: 'Chat', FileShare: 'FileTree' };
 
 test('the goldens cover every drawn component, and each frame, application and geo component in four states', () => {
-  const names = new Set(ui.GOLDENS.map(g => g.name));
+  const names = new Set(GOLDENS.map(g => g.name));
   for (const c of ui.OPEN_CATALOGS['agentspaces-viz']) assert.ok(names.has(c), `a golden for agentspaces-viz/${c}`);
   for (const c of ['Chat', 'FileTree', 'FilePreview']) assert.ok(names.has(c), `a golden for agentspaces-widgets/${c}`);
   // the frame and application components (spiral 6), and the components of srad/agentspaces-geo.md (GEO-Q-31)
   for (const frame of ['TitleBar', 'Menu', 'Split', 'Chat', 'FileTree', 'FilePreview', 'Visualize', 'GraphView', 'GeoMap', 'FeatureCard', 'FeatureSearch', 'Watchbox', 'LayerMenu']) {
     // the four states first; a variant after them shows one more use (a chat's bound follow-ups, a graph's lit path)
-    assert.deepEqual(ui.GOLDENS.filter(g => g.name === frame).map(g => g.state).slice(0, 4), ['full', 'empty', 'loading', 'error'], frame);
+    assert.deepEqual(GOLDENS.filter(g => g.name === frame).map(g => g.state).slice(0, 4), ['full', 'empty', 'loading', 'error'], frame);
   }
   // AF-16: the goldens of the follow-ups and the lit path
-  assert.deepEqual(ui.GOLDENS.filter(g => ['followups', 'lit', 'labelled'].includes(g.state)).map(g => `${g.name} (${g.state})`).sort(),
+  assert.deepEqual(GOLDENS.filter(g => ['followups', 'lit', 'labelled'].includes(g.state)).map(g => `${g.name} (${g.state})`).sort(),
     ['Chat (followups)', 'DataTable (labelled)', 'Graph (lit)', 'GraphView (lit)']);
   assert.deepEqual([...hosted].sort(), ['ApprovalCard', 'TimelineStrip']);
 });
 
-for (const g of ui.GOLDENS.filter(g => !hosted.has(g.name))) {
+for (const g of GOLDENS.filter(g => !hosted.has(g.name))) {
   test(`golden ${ui.goldenTitle(g)} draws with its text`, async () => {
     const { container, problems, text, unmount } = await draw(g.envelopes);
     assert.deepEqual(problems, [], `${g.name} is accepted`);
@@ -91,7 +91,7 @@ test('a widgets surface draws the open frame around its components', async () =>
 
 
 test('the follow-ups golden draws the newest answer\'s chips and the rows with no line, not an older answer\'s, with the thumbs', async () => {
-  const g = ui.GOLDENS.find(x => x.name === 'Chat' && x.state === 'followups');
+  const g = GOLDENS.find(x => x.name === 'Chat' && x.state === 'followups');
   const { container, problems, unmount } = await draw(g.envelopes);
   assert.deepEqual(problems, [], 'the catalog takes a bound suggestions');
   const chips = [...container.querySelectorAll('.suggestions button')];
@@ -105,7 +105,7 @@ test('the follow-ups golden draws the newest answer\'s chips and the rows with n
 
 test('the lit path goldens light their path', async () => {
   for (const [name, selector] of [['Graph', '.edge.on'], ['GraphView', '.edges path.on']]) {
-    const g = ui.GOLDENS.find(x => x.name === name && x.state === 'lit');
+    const g = GOLDENS.find(x => x.name === name && x.state === 'lit');
     const { container, problems, unmount } = await draw(g.envelopes);
     assert.deepEqual(problems, [], name);
     assert.equal(container.querySelectorAll(selector).length, 2, name + ' lights its two lit edges and no other');

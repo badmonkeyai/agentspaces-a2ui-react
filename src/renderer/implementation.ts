@@ -7,7 +7,8 @@
 // child), registered with @a2ui/react as a binderless implementation so the surface, the data model, the validation,
 // and the action channel are web_core's and the drawing is ours. Nothing a component receives is ever placed in the
 // DOM as markup: React escapes every string, so nothing an agent writes executes.
-import { Fragment, createElement, useEffect, useState, type FC, type ReactNode } from 'react';
+import { Fragment, createContext, createElement, useContext, useEffect, useMemo, useRef, useState, type FC, type ReactNode } from 'react';
+import { ErrorBoundary } from './ErrorBoundary';
 import { createBinderlessComponentImplementation, type ReactComponentImplementation } from '@a2ui/react';
 import { ChildListSchema, ComponentIdSchema, DataModel, type ComponentContext } from '@a2ui/web_core/v1_0';
 import { z } from 'zod';
@@ -81,8 +82,8 @@ export const agentFunctions = new Map<string, (fn: string, args?: Record<string,
  * The page's own state (srad/agentspaces-geo.md GEO-D-12): a data model path under {@link PAGE_PATH} is the page's, not
  * the surface's, so every surface the page draws reads and writes the same value there: a heatmap's selected in one
  * window filters a GeoMap layer and a DataTable drawn by others (the windows of a GeoLayout are surfaces of their own). It
- * lives in the browser's memory only, as the pick set does: never a space, storage, the URL or an action, and a reload
- * empties it.
+ * lives in the browser's memory, as the pick set does: never a space, storage or an action. A shell's URL state mirrors
+ * the keys it names in the URL (./frame/UrlState), so those come back on a reload; a reload empties the rest.
  */
 export const PAGE_PATH = '/_page/';
 let pageRoot: Record<string, unknown> = {};
@@ -116,7 +117,8 @@ export function pageSet(path: string, value: unknown): void {
     if (p === path || p.startsWith(path + '/') || path.startsWith(p + '/')) for (const fn of [...fns]) fn(pageGet(p));
   }
 }
-function pageSubscribe(path: string, onChange: (v: unknown) => void): () => void {
+/** Follows the page's value at a pointer under {@link PAGE_PATH}, or a part of it; returns the unsubscribe. */
+export function pageSubscribe(path: string, onChange: (v: unknown) => void): () => void {
   const fns = pageListeners.get(path) ?? new Set<(v: unknown) => void>();
   fns.add(onChange);
   pageListeners.set(path, fns);
@@ -131,6 +133,14 @@ const onPage = (path: string) => path === PAGE_PATH.slice(0, -1) || path.startsW
 
 type A11yRefs = Pick<Ctx, 'accessibilityRef' | 'validationErrorsRef'>;
 
+/** Where a component's fault is reported: Surfaces gives its problem handler, so a contained fault is still named. */
+export const FaultContext = createContext<((problem: string) => void) | undefined>(undefined);
+
+/**
+ * The context of one component. A component keeps the same one across renders (audit F5): the hooks that take it
+ * (useData, useArrived, a map's paths, the picks) subscribe once rather than on every render. buildChild comes
+ * through a ref, since @a2ui/react makes a new one whenever the properties change.
+ */
 function ctxOf(context: ComponentContext, buildChild: (id: string, basePath?: string) => ReactNode, refs: A11yRefs = {}): Ctx {
   const model = context.dataContext.dataModel;
   const base = context.dataContext.path;
@@ -202,17 +212,25 @@ export function define<P extends { id: string; component: string }>(name: string
   for (const [list, keys] of Object.entries(nested)) shape[list] = z.array(z.object(Object.fromEntries(keys.map(k => [k, ComponentIdSchema.optional()]))).passthrough()).optional();
   const api = { name, schema: z.object(shape).passthrough() };
   return createBinderlessComponentImplementation(api, ({ context, buildChild, accessibilityRef, validationErrorsRef }) => {
-    const [, bump] = useState(0);
+    const [version, bump] = useState(0);
     useEffect(() => {
       const sub = context.componentModel.onUpdated.subscribe(() => bump(n => n + 1));
       return () => sub.unsubscribe();
     }, [context.componentModel]);
+    const report = useContext(FaultContext);
     const props = { id: context.componentModel.id, component: context.componentModel.type, ...context.componentModel.properties } as P;
     // 1.0's envelope keys (@accessibility, @metadata) are web_core's, on the component model, not among its properties
-    const ctx = ctxOf(context, buildChild, { accessibilityRef, validationErrorsRef });
+    const childRef = useRef(buildChild);
+    childRef.current = buildChild;
+    const ctx = useMemo(() => ctxOf(context, (id, basePath) => childRef.current(id, basePath), { accessibilityRef, validationErrorsRef }),
+      [context, accessibilityRef, validationErrorsRef]);
     const drawn = createElement(Render, { props, ctx });
     const skeleton = skeletonOf(context.componentModel.metadata);
-    return skeleton ? createElement(Skeleton, { kind: skeleton, ctx }, drawn) : drawn;
+    // a fault in this component's drawing or hooks stays here: its siblings keep working (audit F2)
+    return createElement(ErrorBoundary, {
+      id: props.id, type: name, resetKey: version,
+      onError: (e: Error, id: string, type: string) => report?.(`the ${type} ${id} could not be drawn: ${e.message}`),
+    }, skeleton ? createElement(Skeleton, { kind: skeleton, ctx }, drawn) : drawn);
   });
 }
 
@@ -248,6 +266,18 @@ export function useData<T = unknown>(ctx: Ctx, path: string | undefined): T | un
     return ctx.subscribe(path, v => setValue(v as T | undefined));
   }, [ctx, path]);
   return value;
+}
+
+/** The values at several pointers, re-rendered when any changes (one subscription per path, in order; an empty path reads nothing). */
+export function usePaths(ctx: Ctx, paths: readonly string[]): unknown[] {
+  const [values, setValues] = useState<unknown[]>(() => paths.map(p => ctx.get(p)));
+  const joined = paths.join('\u0000');
+  useEffect(() => {
+    setValues(paths.map(p => ctx.get(p)));
+    const offs = paths.map((p, i) => (p ? ctx.subscribe(p, v => setValues(prev => { const next = prev.slice(); next[i] = v; return next; })) : () => undefined));
+    return () => offs.forEach(off => off());
+  }, [ctx, joined]);
+  return values;
 }
 
 /**

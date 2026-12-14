@@ -6,16 +6,16 @@
 // envelopes that draw it (its data and its code) under "Show the code", in the look and mode the page sets. A frame
 // component shows its four states (full, empty, loading, error). The FilePreview goldens read their files from the
 // gallery's own small files, since a gallery has no feed.
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { fileSources } from '../renderer/implementation';
 import { Surfaces, type SurfaceActionEvent } from '../renderer/surfaces';
-import { GOLDENS, type GoldenSurface } from '../generated/goldens';
+import type { GoldenSurface } from '../generated/goldens';
 import type { LookAndFeel } from '../generated/look';
 
 export interface GalleryProps {
   look?: LookAndFeel;
   mode: 'light' | 'dark';
-  /** The goldens to draw; the open ones by default, a host adds its own. */
+  /** The goldens to draw; the open ones by default (loaded on first use), a host adds its own. */
   goldens?: readonly GoldenSurface[];
   /** A line over the gallery, such as the palette's verdict. */
   note?: ReactNode;
@@ -33,7 +33,19 @@ const GALLERY_FILES: Record<string, string> = {
   'r-note': '# Overspend in Q3\n\nTravel ran **18 percent** over its budget.\n',
 };
 
-export function Gallery({ look, mode, goldens = GOLDENS, note, onAction }: GalleryProps) {
+/** The open goldens, loaded once on first use: a chunk of their own, so the main entry stays small (audit F8). */
+let openGoldens: Promise<readonly GoldenSurface[]> | undefined;
+const loadGoldens = () => (openGoldens ??= import('../generated/goldens').then(m => m.GOLDENS, e => { openGoldens = undefined; throw e; }));
+
+export function Gallery({ look, mode, goldens: given, note, onAction }: GalleryProps) {
+  const [loaded, setLoaded] = useState<readonly GoldenSurface[] | undefined>(undefined);
+  useEffect(() => {
+    if (given) return undefined;
+    let live = true;
+    loadGoldens().then(g => { if (live) setLoaded(g); }, () => undefined);
+    return () => { live = false; };
+  }, [given]);
+  const goldens = given ?? loaded ?? [];
   useEffect(() => {
     const ids = goldens.filter(g => g.name === 'FilePreview').map(g => g.surfaceId);
     for (const id of ids) fileSources.set(id, { url: () => '', text: async f => { const t = GALLERY_FILES[String(f.root)]; if (t === undefined) throw new Error('the gallery holds no such file'); return t; } });

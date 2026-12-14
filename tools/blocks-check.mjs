@@ -28,8 +28,12 @@ import { highlighter } from '../../src/blocks/code';
 `);
 await build({ entryPoints: ['dist/blocks-check/entry.ts'], bundle: true, format: 'esm', splitting: true, outdir: 'dist/blocks-check', target: 'es2022', platform: 'browser',
   plugins: [noElk], logLevel: 'warning', define: { 'process.env.NODE_ENV': '"production"' } });
-writeFileSync('dist/blocks-check/index.html', '<!doctype html><meta charset="utf-8"><body><script type="module" src="entry.js"></script></body>');
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript' };
+// the package's stylesheet with a light look, so the check sees a diagram as the page draws it
+writeFileSync('dist/blocks-check/a2ui-react.css', readFileSync('src/a2ui-react.css'));
+writeFileSync('dist/blocks-check/index.html', '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="a2ui-react.css">'
+  + '<body style="--bma-color-panel:#ffffff;--bma-color-surface:#f6f6f6;--bma-color-line:#8a8a8a;--bma-color-ink:#1a1a1a;--bma-color-ink-muted:#5a5a5a;background:#f6f6f6">'
+  + '<div id="shown" class="as-block-svg as-block-mermaid" style="width:640px"></div><script type="module" src="entry.js"></script></body>');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
 const server = createServer((req, res) => {
   const path = join('dist/blocks-check', decodeURIComponent((req.url || '/').split('?')[0]).replace(/^\/+/, '') || 'index.html');
   if (!existsSync(path)) { res.writeHead(404); res.end(); return; }
@@ -56,6 +60,21 @@ const draw = src => evaluate(`window.blocks.mermaidDraw().then(d => d('c' + Math
 
 const flow = await draw('graph TD\n  A[Ask] --> B{Plan}\n  B -->|yes| C[Run]\n  B -->|no| D[Stop]');
 check('a flowchart draws as SVG with its labels', /<svg/.test(flow.svg || '') && /Plan/.test(flow.svg || ''), JSON.stringify(flow).slice(0, 300));
+// the drawing as the page shows it: the sanitizer took Mermaid's <style>, so the stylesheet must fill the shapes (not
+// SVG's black), colour the labels apart from the shapes, and each label must fit its shape (the agent apps study,
+// 2026-12-12, found black shapes and cut labels)
+const shown = await evaluate(`(() => { const d = document.getElementById('shown'); d.innerHTML = ${JSON.stringify(flow.svg || '')};
+  const shape = d.querySelector('.node rect, .node polygon, .node path'); const label = d.querySelector('.node text');
+  const nodes = [...d.querySelectorAll('.node')].map(n => { const s = n.querySelector('rect, polygon, path'), t = n.querySelector('text');
+    if (!s || !t) return null; const a = s.getBoundingClientRect(), b = t.getBoundingClientRect();
+    return { shape: a.width, label: b.width, left: b.left - a.left, right: a.right - b.right }; }).filter(Boolean);
+  return { fill: shape && getComputedStyle(shape).fill, ink: label && getComputedStyle(label).fill, nodes }; })()`);
+check('the stylesheet fills the shapes in the page\'s colour and draws the labels apart from them',
+  shown.fill && shown.fill !== 'rgb(0, 0, 0)' && shown.ink && shown.ink !== shown.fill, JSON.stringify(shown).slice(0, 300));
+check('the diagram keeps its own width', /^<svg width="\d+"/.test(flow.svg || ''), String(flow.svg || '').slice(0, 120));
+check('each label fits inside its shape, centred', shown.nodes && shown.nodes.length >= 4 && shown.nodes.every(n => n.label <= n.shape + 1 && n.left >= 0 && n.right >= 0 && Math.abs(n.left - n.right) <= Math.max(4, n.shape * 0.1)), JSON.stringify(shown.nodes));
+const shot = await send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width: 700, height: 520, scale: 1 } });
+if (shot.result && shot.result.data) writeFileSync('dist/blocks-check/flowchart.png', Buffer.from(shot.result.data, 'base64'));
 const seq = await draw('sequenceDiagram\n  Ana->>Agent: Which crews are free?\n  Agent-->>Ana: Two');
 check('a sequence diagram draws', /<svg/.test(seq.svg || '') && /crews/.test(seq.svg || ''), JSON.stringify(seq).slice(0, 300));
 const evil = await draw('graph TD\n  A["<img src=x onerror=alert(1)>"] --> B["<script>alert(2)</script>"]\n  click A href "javascript:alert(3)"\n  click B callback "alert(4)"');

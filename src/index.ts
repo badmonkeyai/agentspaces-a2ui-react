@@ -7,11 +7,12 @@
 // thread and the files' helpers a page shares with them.
 export { SurfacesInLooks, type SurfaceLook, type SurfacesInLooksProps } from './renderer/looks';
 export { skeletonOf, SKELETONS } from './renderer/implementation';
+export { ErrorBoundary, faultText, type ErrorBoundaryProps } from './renderer/ErrorBoundary';
 export { Surfaces, withAgentCalls, AGENT_FUNCTION_TIMEOUT_MS, type SurfacesProps, type SurfaceActionEvent, type Envelope, type AgentFunctionCall, type AgentFunctionResult } from './renderer/surfaces';
 export { appendEnvelope, SUPERSEDED } from './renderer/envelopes';
-export { catalogs, declares, registerComponents, registerAlias, registerFunctions, catalogFromDocument, BASIC_ID } from './renderer/catalogs';
+export { catalogs, declares, runsInRenderer, registerComponents, registerAlias, registerFunctions, catalogFromDocument, BASIC_ID } from './renderer/catalogs';
 export { createFunctionImplementation, type FunctionImplementation } from '@a2ui/web_core/v1_0';
-export { define, useData, useRows, useArrived, fmt, uploaders, fileSources, agentFunctions, PAGE_PATH, pageGet, pageSet, resetPageState, type Ctx, type ComponentProps, type Implementation, type UploadOptions, type UploadAnswer, type FileRef, type FileSource } from './renderer/implementation';
+export { define, useData, usePaths, useRows, useArrived, fmt, FaultContext, uploaders, fileSources, agentFunctions, PAGE_PATH, pageGet, pageSet, pageSubscribe, resetPageState, type Ctx, type ComponentProps, type Implementation, type UploadOptions, type UploadAnswer, type FileRef, type FileSource } from './renderer/implementation';
 export { LookAndFeelProvider, useLook } from './look/provider';
 export { cssVariables, stylesheet, modeTokens, withAlpha, DEFAULT_LOOK } from './look/css';
 export { validatePalette, validateLook, type PaletteReport, type PaletteCheck } from './look/palette';
@@ -52,10 +53,17 @@ export { commands, onCommands, useCommands, type Command } from './frame/command
 export { CommandPalette, opensPalette, filterCommands } from './frame/CommandPalette';
 export { Pages, currentPage, bannerOf, BANNER_MAX, workspaceWidth, WORKSPACE_WIDTHS, WORKSPACE_NARROW, type PagesProps, type Navigation, type NavPage, type Layout, type LayoutPane, type SplitLayout, type ConversationLayout, type WorkspaceLayout, type WorkspaceRegion, type Area } from './frame/Pages';
 export { GeoPages, GeoWindow, GeoFrameContext, useGeoFrame, useWindowStates, useDetailsWindow, placeDocked, shareOut, dockInsets, dockedSize, fitStates, fitRect, tableNeed, contentHeight, MIN_W, MIN_H, NARROW_PX, TABLE_MIN_W, TABLE_MAX_W, TABLE_MAX_H_SHARE, FIT_MIN_H, DETAILS, type GeoLayout, type GeoWindowSpec, type GeoFrame, type GeoOverlay, type Dock, type PickCause, type DockedPlace, type DockLimits, type WindowState, type GeoWindowProps } from './frame/geo';
+export { Shell, PageLayoutView, composedBy, isPageLayout, SHELL_NAV_KINDS, RAIL_NARROW, type ShellProps, type ShellSpec, type ShellNav, type ShellNavPage, type PageLayout } from './frame/Shell';
+export { GridLayout, gridSpans, type GridLayoutSpec, type GridArea } from './frame/GridLayout';
+export { MasterDetailLayout, selectionPathOf, masterSizeOf, MASTER_DETAIL_SPLIT_PX, type MasterDetailSpec } from './frame/MasterDetailLayout';
+export { useUrlState, readFragment, writeFragment, encodeValue, decodeValue, restoreFromFragment, setFragmentParam, type UrlStateSpec } from './frame/UrlState';
+export { useWidth, useNarrowerThan } from './frame/size';
+export { CLIENT_FUNCTIONS, CLIENT_FUNCTION_NAMES, CLIENT_FUNCTIONS_CATALOG, SEQUENCE_MAX, WRITABLE, setPageHost, exporters, filterAdmits, toCsv, csvCell, download, chartPng, type PageHost, type OverlaySpec, type Exporter, type ClientFunctionName } from './renderer/functions';
 export { Gallery, goldenTitle, type GalleryProps } from './frame/Gallery';
 export { Icon, ICONS } from './frame/icons';
 export { OPEN_CATALOGS, HOSTED, type OpenCatalogId } from './generated/catalogs';
-export { GOLDENS, type GoldenSurface } from './generated/goldens';
+// the golden surfaces are the gallery entry's (@agentspaces/a2ui-react/gallery), so a production page does not carry them
+export type { GoldenSurface } from './generated/goldens';
 export { LOOK_SCHEMA, type LookAndFeel, type ModeTokens } from './generated/look';
 export { OPEN_REQUIRED } from './generated/props';
 export * from './generated/props';

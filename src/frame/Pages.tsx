@@ -19,11 +19,20 @@
 //               resize, and below 900 px they open as drawers from the bar
 // A layout takes the page when both are set. With neither, the surfaces stack, as they did before these options. Every surface stays
 // mounted, so a page a person left keeps its stream, its drafts and its place.
+//
+// The composable shell (./Shell) takes the page when the options carry a shell ({ nav: { kind: tabs | rail | topbar |
+// bottom-bar, pages }, urlState: { keys } }), a page's own layout (pageLayouts: { <page>: grid | master-detail }), or a grid
+// or master-detail layout: navigation then wraps each page's layout, and the shell keeps the URL state. Options without
+// any of these draw as above, unchanged.
 import { createElement, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { useBarClaim } from './frame';
+import { useNarrowerThan } from './size';
 import { defineSplit } from '../elements/split';
 import { Icon } from './icons';
 import { GeoPages, kickerOf, type GeoLayout } from './geo';
+import { Shell, isPageLayout, type PageLayout, type ShellSpec } from './Shell';
+import type { GridLayoutSpec } from './GridLayout';
+import type { MasterDetailSpec } from './MasterDetailLayout';
 
 export type { GeoLayout, GeoWindowSpec, Dock } from './geo';
 
@@ -50,7 +59,7 @@ export interface WorkspaceLayout {
   kicker?: string;
   banner?: string;
 }
-export type Layout = SplitLayout | ConversationLayout | GeoLayout | WorkspaceLayout;
+export type Layout = SplitLayout | ConversationLayout | GeoLayout | WorkspaceLayout | GridLayoutSpec | MasterDetailSpec;
 
 export interface PagesProps {
   /** The surfaces in the Publish's order. */
@@ -64,6 +73,10 @@ export interface PagesProps {
   /** The app's title and lede, which a conversation draws in its top bar. */
   title?: string;
   lede?: string;
+  /** The composable shell: its navigation (any of four kinds) and the page values mirrored in the URL. */
+  shell?: ShellSpec;
+  /** Each page's own layout (a grid or a master-detail), by page id, which the shell's navigation wraps. */
+  pageLayouts?: Readonly<Record<string, PageLayout>>;
 }
 
 const fromHash = () => (typeof location === 'undefined' ? '' : decodeURIComponent((/(?:^#|&)page=([^&]*)/.exec(location.hash) ?? [])[1] ?? ''));
@@ -73,7 +86,13 @@ export function currentPage(pages: readonly NavPage[], hash: string): string {
   return pages.some(p => p.page === hash) ? hash : pages[0]?.page ?? '';
 }
 
-export function Pages({ surfaces, render, navigation, layout, persist, title, lede }: PagesProps) {
+export function Pages({ surfaces, render, navigation, layout, persist, title, lede, shell, pageLayouts }: PagesProps) {
+  const ownLayouts = pageLayouts && typeof pageLayouts === 'object' ? Object.fromEntries(Object.entries(pageLayouts).filter(([, l]) => isPageLayout(l))) : {};
+  if ((shell && typeof shell === 'object') || Object.keys(ownLayouts).length || isPageLayout(layout)) {
+    // a shell whose own nav is absent takes the navigation the options carry (a v2 host's tabs or rail)
+    const spec: ShellSpec = { ...(shell ?? {}), nav: shell?.nav ?? (navigation && navigation.pages.length ? { kind: navigation.kind, pages: navigation.pages } : undefined) };
+    return <Shell surfaces={surfaces} render={render} shell={spec} layout={isPageLayout(layout) ? layout : undefined} pageLayouts={ownLayouts} />;
+  }
   if (layout?.kind === 'geo' && layout.map) return <GeoPages surfaces={surfaces} render={render} layout={{ ...layout, windows: Array.isArray(layout.windows) ? layout.windows : [] }} title={title} lede={lede} persist={persist} />;
   if (layout?.kind === 'conversation' && layout.chat && layout.areas?.length) return <ConversationPages surfaces={surfaces} render={render} layout={layout} title={title} lede={lede} />;
   if (layout?.kind === 'workspace' && layout.chat?.page && layout.details?.areas?.length) return <WorkspacePages surfaces={surfaces} render={render} layout={layout} title={title} lede={lede} persist={persist} />;
@@ -278,18 +297,6 @@ const readKept = (k?: string): WorkspaceKept => {
 };
 const writeKept = (k: string | undefined, v: WorkspaceKept) => { if (!k) return; try { localStorage.setItem('layout/' + k, JSON.stringify(v)); } catch { /* no storage: the sizes last the page */ } };
 
-function useNarrow(): boolean {
-  const q = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: ' + WORKSPACE_NARROW + 'px)') : null;
-  const [narrow, setNarrow] = useState(() => Boolean(q?.matches));
-  useEffect(() => {
-    if (!q) return undefined;
-    const on = () => setNarrow(q.matches);
-    q.addEventListener?.('change', on);
-    return () => q.removeEventListener?.('change', on);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  return narrow;
-}
-
 /** A column's edge a person drags, or moves with the arrow keys (16 px a press, Home and End to the bounds), to resize it. */
 function Divider({ label, width, bounds, side, onWidth }: { label: string; width: number; bounds: readonly [number, number]; side: 'left' | 'right'; onWidth(w: number, done: boolean): void }) {
   const clamp = (w: number) => Math.min(bounds[1], Math.max(bounds[0], Math.round(w)));
@@ -316,7 +323,8 @@ function Divider({ label, width, bounds, side, onWidth }: { label: string; width
  * menu and the details, then three columns that each scroll on their own: the menu's surface on the left, the chat's
  * in the centre (a new line brings its end into view unless the person scrolled up), and the details on the right with
  * the areas as tabs (the current one in #page=). A person resizes the menu and the details by their edges and closes
- * either from the bar; with a persist key the browser keeps the widths and what is closed. Below 900 px the chat takes
+ * either from the bar; with a persist key the browser keeps the widths and what is closed. Where the workspace is 900 px
+ * wide or less (its own width: it fills its container, never the window) the chat takes
  * the page and the menu and the details open over it as drawers, which Escape closes. Every surface stays mounted.
  */
 function WorkspacePages({ surfaces, render, layout, title, lede, persist }: { surfaces: readonly string[]; render(id: string): ReactNode; layout: WorkspaceLayout; title?: string; lede?: string; persist?: string }) {
@@ -332,7 +340,9 @@ function WorkspacePages({ surfaces, render, layout, title, lede, persist }: { su
   const [kept, setKept] = useState<WorkspaceKept>(kept0);
   const [menuW, setMenuW] = useState(() => workspaceWidth('menu', kept0.menu ?? layout.menu?.size));
   const [detailsW, setDetailsW] = useState(() => workspaceWidth('details', kept0.details ?? layout.details.size));
-  const narrow = useNarrow();
+  // narrow by the workspace's own width, not the window's, so it reads the same in a preview or an MCP App's frame
+  const [root, setRoot] = useState<HTMLDivElement | null>(null);
+  const narrow = useNarrowerThan(root, WORKSPACE_NARROW + 1);
   const [drawer, setDrawer] = useState<'' | 'menu' | 'details'>('');
   const { held, tools } = useBarClaim();
   const tabs = useRef<Array<HTMLElement | null>>([]);
@@ -379,7 +389,7 @@ function WorkspacePages({ surfaces, render, layout, title, lede, persist }: { su
   const classes = ['as-workspace', narrow ? 'narrow' : '', menuShown ? 'menu-shown' : '', detailsShown ? 'details-shown' : '', drawer ? 'drawer-open' : ''].filter(Boolean).join(' ');
   const style = { '--as-ws-menu': (menuShown && !narrow ? menuW : 0) + 'px', '--as-ws-details': (detailsShown && !narrow ? detailsW : 0) + 'px' } as CSSProperties;
   return (
-    <div className={classes} style={style}>
+    <div ref={setRoot} className={classes} style={style}>
       {bannerOf(layout.banner, 'top')}
       <header className="as-workspace-bar">
         {menu && (menuClosable || narrow) ? (

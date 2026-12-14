@@ -41,9 +41,17 @@ export function FeatureSearchView({ props, ctx }: ComponentProps<FeatureSearchPr
   const nothing = layers.every(l => !l.features.length);
   const shownPlaceholder = !nothing ? (whole.state === 'error' ? `${placeholder} (some unavailable)` : placeholder)
     : whole.state === 'loading' ? 'Loading the features…' : whole.state === 'error' ? 'Unavailable' : 'No feature yet';
+  // in a GeoLayout the search draws in the top bar (GEO-L-02), still reading this surface's map
+  const frame = useGeoFrame();
+  const selectHexOnly = mapProps?.selectHexOnly === true;
+  const rawSelectOpen = mapProps?.selectOpen as { page?: unknown; tab?: unknown } | undefined;
+  const selectOpen = rawSelectOpen && typeof rawSelectOpen.page === 'string' && rawSelectOpen.page
+    ? { page: rawSelectOpen.page, tab: typeof rawSelectOpen.tab === 'string' && rawSelectOpen.tab ? rawSelectOpen.tab : undefined }
+    : undefined;
   const pick = (h: SearchHit | undefined) => {
     if (!h) return;
-    select(ctx, state.selected, h.feature.id, typeof mapProps?.selectAction === 'string' ? mapProps.selectAction : undefined, h.feature.kind, h.feature);
+    select(ctx, state.selected, h.feature.id, typeof mapProps?.selectAction === 'string' ? mapProps.selectAction : undefined, h.feature.kind, h.feature,
+      selectHexOnly, selectOpen, frame?.openPage);
     ctx.set(state.focus, { id: h.feature.id, seq: Date.now() });
     setText(''); setQuery('');
   };
@@ -58,8 +66,6 @@ export function FeatureSearchView({ props, ctx }: ComponentProps<FeatureSearchPr
     else if (e.key === 'Escape') { setText(''); setQuery(''); }
   };
   const open = query.trim() !== '' && text.trim() !== '';
-  // in a GeoLayout the search draws in the top bar (GEO-L-02), still reading this surface's map
-  const frame = useGeoFrame();
   const box = (
     <div className="as-feature-search" data-component="FeatureSearch" data-state={whole.state}>
       <label className="as-visually-hidden" htmlFor={listId + 'q'}>{placeholder}</label>

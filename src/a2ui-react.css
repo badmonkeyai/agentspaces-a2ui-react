@@ -343,7 +343,7 @@
 .as-chat-controls .as-chat-thumb { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; padding: 0 6px; }
 .as-thumb { display: block; }
 /* SPEC §6.1a.7: a desk's request in a bubble, and its outcome once decided */
-.as-chat-confirm { display: grid; gap: 6px; border: 1px solid var(--bma-color-border, #d0d4da); border-left: 3px solid var(--bma-color-accent); border-radius: 6px; padding: 8px 10px; background: var(--bma-color-surface, transparent); }
+.as-chat-confirm { display: grid; gap: 6px; border: 1px solid var(--bma-color-line); border-left: 3px solid var(--bma-color-accent); border-radius: 6px; padding: 8px 10px; background: var(--bma-color-surface, transparent); }
 .as-chat-confirm .as-confirm-meta span + span { margin-left: 2px; }
 .as-chat-confirm .as-confirm-act { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .as-chat-confirm .as-confirm-reason { flex: 1 1 160px; min-width: 0; font: inherit; padding: 4px 6px; }
@@ -398,7 +398,7 @@
    The band stays at the top, so the area sticks just under it: --as-bar-h is the band's height, summed from the parts
    the band holds (it is set a little high for a one-line lede; the gap it leaves is the surface, so it does not show). */
 .as-conversation { --as-bar-k: 0px; --as-bar-l: 0px; --as-bar-a: 16px; --as-bar-h: calc(18px + max(34px, var(--as-bar-k) + 28px + var(--as-bar-l)) + var(--as-bar-a) + 1px);
-  display: flex; flex-direction: column; min-height: 100vh; background: var(--bma-color-surface); color: var(--bma-color-ink); }
+  display: flex; flex-direction: column; min-height: 100%; flex: 1 0 auto; box-sizing: border-box; background: var(--bma-color-surface); color: var(--bma-color-ink); }
 .as-conversation:has(> .as-conversation-bar > .as-conversation-title > .as-kicker) { --as-bar-k: 17px; }
 .as-conversation:has(> .as-conversation-bar .as-conversation-lede) { --as-bar-l: 39px; }
 .as-conversation:has(> .as-conversation-bar > .as-conversation-areas) { --as-bar-a: 52px; }
@@ -420,8 +420,8 @@
 .as-area-tab.current { color: var(--bma-color-ink); font-weight: 600; border-bottom-color: var(--bma-color-accent); }
 .as-area-tab:focus-visible { outline: 2px solid var(--bma-color-accent); outline-offset: -2px; }
 .as-conversation-tools { grid-area: tools; align-self: center; display: flex; align-items: center; gap: var(--bma-space-s); font-size: var(--bma-font-xs); }
-.as-conversation-body { display: grid; grid-template-columns: var(--as-chat-size, 40%) minmax(0, 1fr); align-items: start; gap: 0; flex: 1 1 auto; background: var(--bma-color-surface); }
-.as-conversation-chat { min-height: calc(100vh - var(--as-bar-h) - 2 * var(--as-banner-h, 0px)); box-sizing: border-box; padding: 20px 24px; background: var(--bma-color-surface); border-right: 1px solid var(--bma-color-line); }
+.as-conversation-body { display: grid; grid-template-columns: var(--as-chat-size, 40%) minmax(0, 1fr); align-items: start; gap: 0; flex: 1 0 auto; background: var(--bma-color-surface); }
+.as-conversation-chat { align-self: stretch; min-height: 0; box-sizing: border-box; padding: 20px 24px; background: var(--bma-color-surface); border-right: 1px solid var(--bma-color-line); }
 /* the banner: one line of plain text, centred, at the very top of the page over the bar and again at its very foot */
 .as-conversation:has(> .as-banner) { --as-banner-h: 24px; }
 .as-banner { flex: none; box-sizing: border-box; height: var(--as-banner-h, 24px); padding: 0 12px; font-family: var(--bma-font-family); font-size: 11px; font-weight: 650; line-height: var(--as-banner-h, 24px);
@@ -576,10 +576,12 @@
 /* the GeoLayout (srad/agentspaces-geo.md §3.3, GEO-L-01 to L-08): the work bar, the map full screen under it, windows
    over it. The bar holds a title block (a kicker, the title, the lede), the search, the windows as bordered buttons and
    the tools; its background is the bar colour, solid. Every colour comes from the look's tokens. */
-/* the layout is the viewport, exactly: fixed to its four edges, so nothing on the page around it makes the page taller
-   and the page never scrolls; overflow is clipped (clip, not hidden: a clipped box is no scroll container, so a script's
-   scrollIntoView cannot move the bar or the map's foot off screen either). Only a window's body and the lists in it scroll. */
-.as-geo-layout { --as-bar-h: 64px; position: fixed; inset: 0; z-index: 0; display: flex; flex-direction: column; background: var(--bma-color-surface); color: var(--bma-color-ink); overflow: clip; }
+/* the layout fills its container, exactly (no position: fixed, no viewport unit): full page where the page gives it the
+   page's height, and the same in a preview or an MCP App's frame. Where its container sets no height the stage keeps a
+   least height, so the map always shows. Overflow is clipped (clip, not hidden: a clipped box is no scroll container, so
+   a script's scrollIntoView cannot move the bar or the map's foot off screen either). Only a window's body and the lists
+   in it scroll. Its narrow rules follow its own width (a container query), never the window's. */
+.as-geo-layout { --as-bar-h: 64px; position: relative; z-index: 0; container: as-geo / inline-size; height: 100%; min-height: 0; flex: 1 1 auto; box-sizing: border-box; display: flex; flex-direction: column; background: var(--bma-color-surface); color: var(--bma-color-ink); overflow: clip; }
 .as-geo-bar { position: relative; z-index: 40; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; min-height: var(--as-bar-h); box-sizing: border-box; padding: 10px 20px; background: var(--bma-color-bar); border-bottom: 1px solid var(--bma-color-line); }
 .as-geo-bar:focus-visible, .as-geo-map:focus-visible, .as-geo-window:focus-visible { outline: 2px solid var(--bma-color-accent); outline-offset: -2px; }
 .as-geo-title { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-width: 0; flex: 0 1 auto; }
@@ -607,7 +609,9 @@
 .as-geo-menu:not(:has(.as-geo-menu-item)) { display: none; }
 .as-geo-tools { display: flex; align-items: center; gap: var(--bma-space-s); font-size: var(--bma-font-xs); }
 .as-geo-tools { margin-left: auto; }
-.as-geo-stage { position: relative; flex: 1 1 auto; min-height: 0; overflow: clip; }
+/* the stage is a stacking context of its own, so its windows (raised to any z) stay under the bar and the search's
+   results that drop from it (audit F12) */
+.as-geo-stage { position: relative; isolation: isolate; flex: 1 1 auto; min-height: var(--as-geo-stage-min, 360px); overflow: clip; }
 .as-geo-map { position: absolute; inset: 0; overflow: clip; }
 /* the map fills the stage whatever the surface wraps it in: the surface's wrappers fill the region, and the map is placed
    against the surface (its Column and its card stay as they are) */
@@ -647,7 +651,7 @@
 .as-geo-window.sheet.folded { height: auto !important; }
 @media (prefers-reduced-motion: no-preference) { .as-geo-window.sheet { animation: as-sheet-in 160ms var(--bma-ease, ease-out); } }
 @keyframes as-sheet-in { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
-@media (max-width: 760px) { .as-geo-bar { padding: 8px 12px; } }
+@container as-geo (max-width: 760px) { .as-geo-bar { padding: 8px 12px; } }
 
 /* agentspaces-geo/Watchbox (GEO-W-01 to W-06): newest first, severity as a ring and a word and a 2px rule, arrivals
    highlighted. A row wraps: the title takes the row's whole width and up to four lines (its full text in the row's title),
@@ -736,14 +740,15 @@
   background: color-mix(in srgb, var(--bma-color-field) 92%, transparent); box-shadow: var(--bma-shadow-raise, 0 2px 8px rgb(0 0 0 / 0.18)); }
 
 /* with a draw control at the top right, the strip keeps clear of it on both sides of the free middle */
-.as-geo-map .as-geomap:has(> .as-geomap-draw) .time { width: min(520px, calc(100% - var(--as-dock-left, 0px) - var(--as-dock-right, 0px) - 2 * var(--as-draw-reserve, 160px))); }
+.as-geo-map .as-geomap:has(> .as-geomap-draw) { --as-draw-reserve: 160px; }
+.as-geo-map .as-geomap:has(> .as-geomap-draw) .time { width: min(520px, calc(100% - var(--as-dock-left, 0px) - var(--as-dock-right, 0px) - 2 * var(--as-draw-reserve))); }
 
 /* the legend's Picked group (GEO-M-10): a swatch, the key and a remove button each, and Clear */
 .as-geomap .as-picked { display: flex; flex: 1 0 100%; flex-wrap: wrap; align-items: center; gap: 6px; pointer-events: none; }
 .as-geomap .as-picked > * { pointer-events: auto; }
 .as-geomap .as-picked-title { font-weight: 600; padding: 0 2px; color: var(--bma-color-ink); text-shadow: 0 1px 2px var(--bma-color-surface); }
 .as-geomap .legend .as-picked-entry { cursor: default; gap: 6px; padding-right: 4px; }
-.as-geomap .legend .as-picked-entry .swatch { width: 10px; height: 10px; box-shadow: 0 0 0 2px #fff; }
+.as-geomap .legend .as-picked-entry .swatch { width: 10px; height: 10px; box-shadow: 0 0 0 2px var(--bma-color-surface); }
 .as-geomap .as-pick-remove { font: inherit; line-height: 1; min-width: 20px; min-height: 20px; padding: 0 4px; border: 0; border-radius: 3px; background: transparent; color: var(--bma-color-ink-muted); cursor: pointer; }
 .as-geomap .as-pick-remove:hover { color: var(--bma-color-ink); background: color-mix(in srgb, var(--bma-color-ink) 9%, transparent); }
 
@@ -804,7 +809,8 @@
 .as-looks-one > figcaption { font-size: 12px; margin: 0 0 6px; opacity: .75; }
 
 /* The workspace: one bar, then the menu, the chat and the details, each scrolling on its own */
-.as-workspace { -webkit-font-smoothing: antialiased; display: flex; flex-direction: column; height: 100vh; min-height: 0; background: var(--bma-color-surface); color: var(--bma-color-ink); }
+/* the workspace fills its container (no viewport unit), and its narrow rules follow its own width (a container query) */
+.as-workspace { -webkit-font-smoothing: antialiased; container: as-workspace / inline-size; display: flex; flex-direction: column; height: 100%; min-height: 0; flex: 1 1 auto; box-sizing: border-box; background: var(--bma-color-surface); color: var(--bma-color-ink); }
 .as-workspace :focus-visible { outline: 2px solid var(--bma-color-accent); outline-offset: 2px; }
 .as-workspace button.primary { background: var(--bma-color-accent); color: var(--bma-color-accent-ink, var(--bma-color-surface)); border-color: var(--bma-color-accent); font-weight: 600; }
 .as-workspace-bar { display: flex; align-items: center; gap: var(--bma-space-m, 12px); padding: 10px 16px; border-bottom: 1px solid var(--bma-color-line); background: var(--bma-color-surface); flex: 0 0 auto; }
@@ -823,24 +829,25 @@
 .as-workspace-divider-left { grid-column: 2; }
 .as-workspace-divider-right { grid-column: 4; }
 .as-workspace-divider:hover, .as-workspace-divider:focus-visible { background: var(--bma-color-line); }
-.as-workspace-areas { display: flex; gap: 16px; padding: 8px 16px 0; border-bottom: 1px solid var(--bma-color-line); overflow-x: auto; scrollbar-width: none; flex: 0 0 auto; }
+/* the areas wrap onto a second row rather than scroll out of sight (a goal agent's six areas were cut with no cue, 2026-12-12) */
+.as-workspace-areas { display: flex; flex-wrap: wrap; column-gap: 16px; row-gap: 2px; padding: 8px 16px 0; border-bottom: 1px solid var(--bma-color-line); flex: 0 0 auto; }
 .as-workspace-area { padding: 16px; overflow: auto; flex: 1 1 auto; min-height: 0; }
 .as-workspace-area .bma-window-slot + .bma-window-slot, .as-workspace-area .bma-surface + .bma-surface { margin-top: var(--bma-space-m, 12px); }
 .as-workspace [hidden] { display: none !important; }
 .as-conversations { display: flex; flex-direction: column; gap: 8px; }
 .as-conversation-new { width: 100%; justify-content: center; }
-.as-conversation-search { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--bma-color-line); border-radius: var(--bma-radius-s, 6px); background: var(--bma-color-surface); color: inherit; font: inherit; }
+.as-conversation-search { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--bma-color-line); border-radius: var(--bma-radius, 6px); background: var(--bma-color-surface); color: inherit; font: inherit; }
 .as-conversation-group-name { margin: 8px 4px 2px; text-transform: uppercase; letter-spacing: 0.4px; }
 .as-conversation-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.as-conversation-item { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; width: 100%; padding: 6px 8px; border: 0; border-radius: var(--bma-radius-s, 6px); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.as-conversation-item { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; width: 100%; padding: 6px 8px; border: 0; border-radius: var(--bma-radius, 6px); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .as-conversation-item:hover { background: var(--bma-color-line); }
 .as-conversation-item.current { background: var(--bma-color-accent-soft, var(--bma-color-line)); font-weight: 600; }
 .as-conversation-title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .as-conversation-when { flex: 0 0 auto; }
-@media (max-width: 900px) {
+@container as-workspace (max-width: 900px) {
   .as-workspace-body { grid-template-columns: minmax(0, 1fr); }
   .as-workspace-chat { grid-column: 1; padding: 12px; }
-  .as-workspace-menu, .as-workspace-details { position: absolute; top: 0; bottom: 0; z-index: 30; width: min(86vw, 360px); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24); background: var(--bma-color-surface); }
+  .as-workspace-menu, .as-workspace-details { position: absolute; top: 0; bottom: 0; z-index: 30; width: min(86%, 360px); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24); background: var(--bma-color-surface); }
   .as-workspace-menu { left: 0; }
   .as-workspace-details { right: 0; }
   .as-workspace-scrim { position: absolute; inset: 0; z-index: 25; background: rgba(0, 0, 0, 0.32); }
@@ -853,6 +860,19 @@
 .as-block-why { margin: 0 0 4px; }
 .as-block-scroll, .as-block-svg { overflow-x: auto; max-width: 100%; }
 .as-block-svg svg { max-width: 100%; height: auto; }
+/* A Mermaid diagram: the sanitizer drops Mermaid's own <style> (a diagram could carry CSS in), so its shapes, lines and
+   labels take the page's look here, in the font Mermaid sized them for (MERMAID_FONT in src/blocks/mermaid.tsx) */
+.as-block-mermaid svg { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 14px; }
+.as-block-mermaid svg rect, .as-block-mermaid svg polygon, .as-block-mermaid svg circle, .as-block-mermaid svg ellipse,
+.as-block-mermaid svg .node path { fill: var(--bma-color-panel, var(--bma-color-surface)); stroke: var(--bma-color-line); stroke-width: 1px; }
+.as-block-mermaid svg path, .as-block-mermaid svg line, .as-block-mermaid svg polyline { fill: none; stroke: var(--bma-color-ink-muted); stroke-width: 1.2px; }
+.as-block-mermaid svg marker path, .as-block-mermaid svg marker circle, .as-block-mermaid svg .arrowheadPath,
+.as-block-mermaid svg .arrowMarkerPath { fill: var(--bma-color-ink-muted); stroke: var(--bma-color-ink-muted); }
+.as-block-mermaid svg text, .as-block-mermaid svg tspan { fill: var(--bma-color-ink); stroke: none; font-family: inherit; }
+.as-block-mermaid svg .node text, .as-block-mermaid svg .label text, .as-block-mermaid svg .cluster-label text { text-anchor: middle; }
+.as-block-mermaid svg .edgeLabel rect, .as-block-mermaid svg .labelBkg, .as-block-mermaid svg .background { fill: var(--bma-color-surface); stroke: none; }
+.as-block-mermaid svg .cluster rect { fill: none; stroke-dasharray: 4 3; }
+.as-block-mermaid svg .note { fill: var(--bma-color-surface); }
 .as-block-source summary { cursor: pointer; font-size: 12px; color: var(--bma-color-ink-muted); }
 .as-block-node rect { fill: var(--bma-color-panel, var(--bma-color-surface)); stroke: var(--bma-color-line); }
 .as-block-node text { font-size: 12px; fill: var(--bma-color-ink); }
@@ -860,9 +880,86 @@
 .as-block-arrow { fill: var(--bma-color-ink-muted); }
 .as-block-table table { border-collapse: collapse; font-size: 13px; }
 .as-block-table th, .as-block-table td { border: 1px solid var(--bma-color-line); padding: 3px 8px; text-align: left; }
-.as-block-image { display: block; max-width: 100%; height: auto; border-radius: var(--bma-radius-s, 6px); }
+.as-block-image { display: block; max-width: 100%; height: auto; border-radius: var(--bma-radius, 6px); }
 .as-block-highlighted .hljs-keyword, .as-block-highlighted .hljs-built_in, .as-block-highlighted .hljs-selector-tag { color: var(--bma-color-accent); font-weight: 600; }
-.as-block-highlighted .hljs-string, .as-block-highlighted .hljs-attr { color: var(--bma-status-good, #2a7f2a); }
+.as-block-highlighted .hljs-string, .as-block-highlighted .hljs-attr { color: var(--bma-color-good, #2a7f2a); }
 .as-block-highlighted .hljs-comment { color: var(--bma-color-ink-muted); font-style: italic; }
-.as-block-highlighted .hljs-number, .as-block-highlighted .hljs-literal { color: var(--bma-status-warning, #b35c00); }
+.as-block-highlighted .hljs-number, .as-block-highlighted .hljs-literal { color: var(--bma-color-warning, #b35c00); }
 .as-block-highlighted .hljs-title, .as-block-highlighted .hljs-function { color: var(--bma-color-info, var(--bma-color-accent)); }
+
+/* A component or a surface that failed to draw: a short notice in its place; the rest of the page keeps working */
+.as-fault { padding: 8px 10px; border: 1px solid var(--bma-color-line); border-left: 3px solid var(--bma-color-critical); border-radius: var(--bma-radius, 6px);
+  background: var(--bma-color-surface); color: var(--bma-color-ink); font-size: var(--bma-font-s); }
+
+/* The composable shell (./frame/Shell): navigation around pages, each page whole or through its own layout, and overlays.
+   The host is the query container, so every rule below follows the shell's own width; nothing is fixed to the window.
+   The shell fills its container where the container has a height, and grows with its pages where it has none. */
+.as-shell-host { container: as-shell / inline-size; height: 100%; min-height: 0; flex: 1 1 auto; box-sizing: border-box; }
+.as-shell { position: relative; display: grid; height: 100%; min-height: 0; box-sizing: border-box; background: var(--bma-color-surface); color: var(--bma-color-ink); }
+.as-shell-plain, .as-shell-tabs, .as-shell-topbar { grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "nav" "content"; }
+.as-shell-plain { grid-template-rows: minmax(0, 1fr); grid-template-areas: "content"; }
+.as-shell-rail { grid-template-columns: max-content minmax(0, 1fr); grid-template-areas: "nav content"; }
+.as-shell-bottom-bar { grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "content" "nav"; }
+.as-shell > .as-shell-nav { grid-area: nav; min-width: 0; }
+.as-shell-content { grid-area: content; min-width: 0; min-height: 0; overflow: auto; }
+.as-shell [hidden] { display: none !important; }
+.as-shell-nav ul { list-style: none; margin: 0; padding: var(--bma-space-s, 8px); display: flex; gap: 2px; }
+.as-nav-rail ul { flex-direction: column; height: 100%; box-sizing: border-box; border-right: 1px solid var(--bma-color-line); }
+.as-nav-topbar ul { flex-direction: row; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--bma-color-line); background: var(--bma-color-bar, var(--bma-color-surface)); }
+.as-nav-item { display: flex; align-items: center; gap: 7px; min-height: 44px; min-width: 44px; box-sizing: border-box; padding: 8px 14px; border-radius: var(--bma-radius); font-size: var(--bma-font-s); color: var(--bma-color-ink-muted);
+  text-decoration: none; white-space: nowrap; transition: background-color .15s var(--bma-ease, ease), color .15s var(--bma-ease, ease); }
+.as-nav-item:hover { color: var(--bma-color-ink); background: color-mix(in srgb, var(--bma-color-ink) 5%, transparent); }
+.as-nav-item.current { color: var(--bma-color-ink); font-weight: 600; background: color-mix(in srgb, var(--bma-color-ink) 6%, transparent); }
+.as-nav-rail .as-nav-item.current { box-shadow: inset 2px 0 var(--bma-color-accent); border-radius: 0 var(--bma-radius) var(--bma-radius) 0; }
+.as-nav-topbar .as-nav-item.current { box-shadow: inset 0 -2px var(--bma-color-accent); }
+.as-nav-item:focus-visible, .as-overlay-close:focus-visible, .as-md-close:focus-visible { outline: 2px solid var(--bma-color-accent); outline-offset: -2px; }
+/* the bottom bar: the pages as equal targets at least 44 px square, the label under the icon, kept at the shell's foot */
+.as-nav-bottom-bar { position: sticky; bottom: 0; z-index: 10; background: var(--bma-color-bar, var(--bma-color-surface)); border-top: 1px solid var(--bma-color-line); padding-bottom: env(safe-area-inset-bottom, 0px); }
+.as-nav-bottom-bar ul { justify-content: space-around; padding: 4px; overflow-x: auto; scrollbar-width: none; }
+.as-nav-bottom-bar li { flex: 1 1 0; min-width: 44px; }
+.as-nav-bottom-bar .as-nav-item { flex-direction: column; justify-content: center; gap: 2px; padding: 4px 6px; font-size: 11px; line-height: 13px; text-align: center; }
+.as-nav-bottom-bar .as-nav-item.current { box-shadow: inset 0 2px var(--bma-color-accent); }
+.as-nav-label { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+/* a rail narrower than 768 px is a bottom bar */
+@container as-shell (max-width: 767px) {
+  .as-shell-rail { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "content" "nav"; }
+  .as-shell-rail > .as-nav-rail { position: sticky; bottom: 0; z-index: 10; background: var(--bma-color-bar, var(--bma-color-surface)); border-top: 1px solid var(--bma-color-line); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .as-nav-rail ul { flex-direction: row; justify-content: space-around; height: auto; padding: 4px; border-right: 0; overflow-x: auto; scrollbar-width: none; }
+  .as-nav-rail li { flex: 1 1 0; min-width: 44px; }
+  .as-nav-rail .as-nav-item { flex-direction: column; justify-content: center; gap: 2px; padding: 4px 6px; font-size: 11px; line-height: 13px; text-align: center; }
+  .as-nav-rail .as-nav-item.current { box-shadow: inset 0 2px var(--bma-color-accent); border-radius: var(--bma-radius); }
+  .as-shell-tabs > .as-tabs .as-tab { min-height: 44px; }
+}
+/* the grid: 12 columns (or the design's) at 1024 px and wider, 6 from 640 to 1023 px, 1 below, by the grid's own width */
+.as-grid-host { container: as-grid / inline-size; min-width: 0; }
+.as-grid { display: grid; grid-template-columns: repeat(var(--as-grid-cols, 12), minmax(0, 1fr)); grid-auto-flow: row dense; padding: var(--bma-space-m, 12px); box-sizing: border-box; }
+.as-grid-gap-sm { gap: var(--bma-space-s, 8px); }
+.as-grid-gap-md { gap: var(--bma-space-m, 12px); }
+.as-grid-gap-lg { gap: var(--bma-space-l, 24px); }
+.as-grid-area { grid-column: span var(--as-span, 12); grid-row: span var(--as-row-span, 1); min-width: 0; }
+@container as-grid (max-width: 1023px) {
+  .as-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .as-grid-area { grid-column: span var(--as-md-span, 6); }
+}
+@container as-grid (max-width: 639px) {
+  .as-grid { grid-template-columns: minmax(0, 1fr); }
+  .as-grid-area { grid-column: span 1; grid-row: auto; }
+}
+/* the master-detail: side by side, or the detail as a drawer over the master; the drawer is the layout's, not the window's */
+.as-md { position: relative; display: grid; min-height: 0; height: 100%; box-sizing: border-box; }
+.as-md-split { grid-template-columns: minmax(0, var(--as-md-master, 38%)) minmax(0, 1fr); }
+.as-md-drawer { grid-template-columns: minmax(0, 1fr); }
+.as-md-master, .as-md-detail { min-width: 0; min-height: 0; overflow: auto; }
+.as-md-split .as-md-master { border-right: 1px solid var(--bma-color-line); }
+.as-md-empty { margin: 0; padding: var(--bma-space-l, 24px); color: var(--bma-color-ink-muted); font-size: var(--bma-font-s); }
+.as-md-scrim, .as-overlay-scrim { position: absolute; inset: 0; z-index: 40; background: rgb(0 0 0 / 0.32); }
+.as-md-sheet, .as-overlay-drawer { position: absolute; top: 0; right: 0; bottom: 0; z-index: 41; width: min(100%, var(--as-overlay-w, 480px)); display: flex; flex-direction: column;
+  background: var(--bma-color-surface); color: var(--bma-color-ink); border-left: 1px solid var(--bma-color-line); box-shadow: var(--bma-shadow-overlay, 0 12px 32px rgb(0 0 0 / 0.22)); box-sizing: border-box; }
+.as-overlay-modal { position: absolute; top: max(16px, 6%); left: 50%; transform: translateX(-50%); z-index: 41; width: min(calc(100% - 32px), var(--as-overlay-w, 640px)); max-height: calc(100% - 32px); display: flex; flex-direction: column;
+  background: var(--bma-color-surface); color: var(--bma-color-ink); border: 1px solid var(--bma-color-line); border-radius: var(--bma-radius-l, calc(var(--bma-radius) * 1.6)); box-shadow: var(--bma-shadow-overlay, 0 12px 32px rgb(0 0 0 / 0.22)); box-sizing: border-box; }
+.as-md-drawer-bar, .as-overlay-bar { display: flex; align-items: center; gap: var(--bma-space-s, 8px); padding: 8px 12px; border-bottom: 1px solid var(--bma-color-line); flex: none; }
+.as-md-drawer-title, .as-overlay-title { flex: 1 1 auto; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.as-md-close, .as-overlay-close { min-height: 44px; min-width: 44px; }
+.as-md-drawer-body, .as-overlay-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: var(--bma-space-m, 12px); }
+@media (prefers-reduced-motion: no-preference) { .as-md-sheet:not([hidden]), .as-overlay-drawer:not([hidden]) { animation: as-drawer-in 160ms var(--bma-ease, ease-out); } }
+@keyframes as-drawer-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }

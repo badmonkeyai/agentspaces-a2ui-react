@@ -12,10 +12,11 @@
 // against the data model on the press, and the press becomes 1.0's callAgentFunction, handed to the host to send. The
 // agent's agentFunctionResponse arrives among the envelopes and web_core matches it to the call by its functionCallId.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { agentFunctions } from './implementation';
+import { FaultContext, agentFunctions } from './implementation';
+import { ErrorBoundary } from './ErrorBoundary';
 import { A2uiSurface, MarkdownComponentContext, type ReactCatalogComponent } from '@a2ui/react';
 import { MessageProcessor, basicCatalog, type SurfaceModel, type ComponentApi } from '@a2ui/web_core/v1_0';
-import { catalogFromDocument, catalogs, declares } from './catalogs';
+import { catalogFromDocument, catalogs, declares, runsInRenderer } from './catalogs';
 import { loadGeo } from '../components/geo/load';
 import { SUPERSEDED } from './envelopes';
 import { Markdown } from '../viz/Markdown';
@@ -153,14 +154,27 @@ export function Surfaces({ envelopes, onAction, onProblem, onFunctionCall, onFun
   const admit = (e: Envelope): Envelope => {
     const create = e.createSurface as { surfaceId?: string; catalogId?: string } | undefined;
     if (create?.surfaceId) catalogOf.current.set(create.surfaceId, create.catalogId ?? '');
-    const update = e.updateComponents as { surfaceId?: string; components?: Array<{ id?: string; component?: string }> } | undefined;
+    const update = e.updateComponents as { surfaceId?: string; components?: Array<{ id?: string; component?: string; '@catalogId'?: unknown }> } | undefined;
     if (!update?.components) return e;
-    const catalogId = catalogOf.current.get(update.surfaceId ?? '') ?? '';
+    const surfaceCatalog = catalogOf.current.get(update.surfaceId ?? '') ?? '';
+    const allowed = allowedRef.current;
     const kept = update.components.filter(c => {
+      // A2UI 1.0's @catalogId: a component may come from another catalog than its surface's (a work board on a viz page),
+      // when the app names that catalog and this renderer draws it
+      const own = typeof c['@catalogId'] === 'string' && c['@catalogId'] ? c['@catalogId'] as string : '';
+      if (own && allowed && own !== basicCatalog.id && !allowed.includes(own)) {
+        onProblemRef.current?.(`component ${c.id} is on the catalog ${own}, which this app does not name (${allowed.join(', ') || 'none'}); left out`);
+        return false;
+      }
+      if (own && !processor.catalogs.some(x => x.id === own)) {
+        onProblemRef.current?.(`component ${c.id} names the catalog ${own}, which this page does not draw; left out`);
+        return false;
+      }
+      const catalogId = own || surfaceCatalog;
       const ok = declares(catalogId, String(c.component ?? ''));
       if (!ok) onProblemRef.current?.(`unknown component ${c.component} (${c.id}) for catalog ${catalogId}; left out`);
       return ok;
-    }).map(c => withAgentCalls(c, callPrefix));
+    }).map(c => withAgentCalls(c, callPrefix, typeof c['@catalogId'] === 'string' && c['@catalogId'] ? c['@catalogId'] as string : surfaceCatalog));
     return kept.every((c, i) => c === update.components![i]) && kept.length === update.components.length ? e : { ...e, updateComponents: { ...update, components: kept } };
   };
   // each drawn surface's components call its agent's functions through this renderer (ctx.call)
@@ -234,13 +248,23 @@ export function Surfaces({ envelopes, onAction, onProblem, onFunctionCall, onFun
       setSurfaces([...processor.getSurfaces().values()]);
     }
   }, [envelopes, processor]);
+  // a fault in one surface, or in one component, is contained and named in a problem; the rest keeps drawing
+  const reportFault = useMemo(() => (problem: string) => onProblemRef.current?.(problem), []);
   return (
     <LookAndFeelProvider look={look} mode={mode}>
       <MarkdownComponentContext.Provider value={Markdown}>
-        <div className="bma-surfaces">
-          {surfaces.length === 0 && (empty ?? <div className="bma-empty">No surface yet: nothing from createSurface onwards.</div>)}
-          {surfaces.map(s => <section key={s.id} className="bma-surface" data-surface-id={s.id}><A2uiSurface surface={s as unknown as SurfaceModel<ReactCatalogComponent>} /></section>)}
-        </div>
+        <FaultContext.Provider value={reportFault}>
+          <div className="bma-surfaces">
+            {surfaces.length === 0 && (empty ?? <div className="bma-empty">No surface yet: nothing from createSurface onwards.</div>)}
+            {surfaces.map(s => (
+              <section key={s.id} className="bma-surface" data-surface-id={s.id}>
+                <ErrorBoundary id={s.id} type="surface" onError={e => reportFault(`the surface ${s.id} could not be drawn: ${e.message}`)}>
+                  <A2uiSurface surface={s as unknown as SurfaceModel<ReactCatalogComponent>} />
+                </ErrorBoundary>
+              </section>
+            ))}
+          </div>
+        </FaultContext.Provider>
       </MarkdownComponentContext.Provider>
     </LookAndFeelProvider>
   );
@@ -255,20 +279,27 @@ function newCallId(): string {
   return typeof c?.randomUUID === 'function' ? c.randomUUID() : `call-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 }
 
-/** The functions every catalog runs in the renderer itself: the basic catalog's (1.0's anyFunction). */
-const rendererFunctions = (): ReadonlySet<string> => new Set([...basicCatalog.functions.keys()]);
-
 /**
  * A component whose action properties call an agent function, with each such action an event web_core resolves on the
  * press: the event's name the prefix and the function, its context the call's arguments. An action that names a catalog,
- * an @ system function or a renderer function stays web_core's to run. The component itself when nothing changes.
+ * an @ system function or a function this renderer runs for the component's catalog (the basic catalog's, and the client
+ * functions such as setValue) stays web_core's to run; a sequence learns the component it runs for, so an event it ends
+ * with names its source. The component itself when nothing changes.
  */
-export function withAgentCalls<C extends Record<string, unknown>>(component: C, prefix: string): C {
+export function withAgentCalls<C extends Record<string, unknown>>(component: C, prefix: string, catalogId = ''): C {
   let out: C | undefined;
   for (const [key, value] of Object.entries(component)) {
     const call = (value as { functionCall?: { '@call'?: unknown; args?: unknown; catalogId?: unknown } } | null)?.functionCall;
     const fn = call && typeof call === 'object' ? call['@call'] : undefined;
-    if (typeof fn !== 'string' || !fn || fn.startsWith('@') || call!.catalogId !== undefined || rendererFunctions().has(fn)) continue;
+    if (fn === 'sequence' && call!.args && typeof call!.args === 'object' && !Array.isArray(call!.args) && runsInRenderer(catalogId, fn)) {
+      const args = call!.args as Record<string, unknown>;
+      if (args.source === undefined && typeof component.id === 'string') {
+        out ??= { ...component };
+        (out as Record<string, unknown>)[key] = { ...(value as object), functionCall: { ...call, args: { ...args, source: component.id } } };
+      }
+      continue;
+    }
+    if (typeof fn !== 'string' || !fn || fn.startsWith('@') || call!.catalogId !== undefined || runsInRenderer(catalogId, fn)) continue;
     const args = call!.args && typeof call!.args === 'object' && !Array.isArray(call!.args) ? call!.args as Record<string, unknown> : {};
     out ??= { ...component };
     (out as Record<string, unknown>)[key] = { event: { name: prefix + fn, context: args } };

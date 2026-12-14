@@ -7,6 +7,9 @@
 import { StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Gallery } from '../frame/Gallery';
+import { GOLDENS } from '../generated/goldens';
+// the blocks register their renderers as a side effect: without it the gallery drew every block as plain code (audit F7)
+import '../blocks';
 import { CommandPalette } from '../frame/CommandPalette';
 import { LookAndFeelProvider } from '../look/provider';
 import { DEFAULT_LOOK } from '../look/css';
@@ -25,7 +28,7 @@ function Page() {
             <button type="button" className="bma-btn" onClick={() => setMode(m => (m === 'dark' ? 'light' : 'dark'))}>{mode === 'dark' ? 'Light mode' : 'Dark mode'}</button>
           </span>
         </header>
-        <Gallery mode={mode} look={DEFAULT_LOOK} note={`Each golden surface of agentspaces-viz, drawn with the default look. Palette: ${report.ok ? 'passes the six checks' : 'FAILS a check'}. Press Ctrl+K or Cmd+K for the commands.`} />
+        <Gallery mode={mode} look={DEFAULT_LOOK} goldens={GOLDENS} note={`Each golden surface of agentspaces-viz, drawn with the default look. Palette: ${report.ok ? 'passes the six checks' : 'FAILS a check'}. Press Ctrl+K or Cmd+K for the commands.`} />
         <CommandPalette />
       </main>
     </LookAndFeelProvider>

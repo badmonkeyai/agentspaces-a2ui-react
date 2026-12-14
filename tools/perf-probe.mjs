@@ -330,7 +330,9 @@ try {
     await mouse('mouseReleased', x, y);
     return frames;
   };
-  const load = async () => { await send('Page.navigate', { url: `http://127.0.0.1:${port}/index.html` }); await until(`document.body?.dataset.ready === 'yes'`, 20000, 'the probe page'); };
+  // every scene draws surface probe's map, and a GeoMap keeps a person's last view per page, surface and map in
+  // localStorage: without the clear the hex scene opened on the map scene's view, far from its hexes, and drew nothing
+  const load = async () => { await send('Page.navigate', { url: `http://127.0.0.1:${port}/index.html` }); await until(`document.body?.dataset.ready === 'yes'`, 20000, 'the probe page'); await evaluate('localStorage.clear()'); };
   await load();
   result.renderer = await evaluate('asPerf.renderer()');
   result.hardware = !/swiftshader|llvmpipe|software|no webgl/i.test(result.renderer);

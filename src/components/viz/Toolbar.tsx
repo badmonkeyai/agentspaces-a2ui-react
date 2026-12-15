@@ -6,9 +6,13 @@
 // a Menu by id as its overflow. An action with confirm asks first: a modal dialog with
 // its title, its question (literal words, or a data model path to them, as Notice's text takes) and two buttons, the no
 // button focused; Escape and no dispatch nothing and give the focus back to the action's button, yes dispatches it.
+// An action's context may bind values ({"@path": "/record/0/_key"}): they are read when the action runs, as an event's
+// are, so the action names the record the page shows. What came of the press, as its host writes it at
+// /form/<toolbar id>/_outcome, shows beside the buttons in words: done, waiting for an approval, or refused and why.
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { define, useData, type Ctx } from '../../renderer/implementation';
 import type { ToolbarProps } from '../../generated/props';
+import { outcomeLine, useOutcome } from '../../viz/outcome';
 
 type Confirm = { title: string; text?: string; yes?: string; no?: string };
 type Action = { label?: unknown; action: string; primary?: unknown; context?: unknown; confirm?: Confirm };
@@ -24,7 +28,15 @@ export const Toolbar = define<ToolbarProps>('Toolbar', ({ props, ctx }) => {
   const actions = Array.isArray(props.actions) ? props.actions.filter(a => a && typeof a === 'object' && typeof a.action === 'string') as Action[] : [];
   const [asking, setAsking] = useState<number | null>(null);
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
-  const run = (a: Action) => ctx.dispatch(a.action, a.context && typeof a.context === 'object' ? (a.context as Record<string, unknown>) : {});
+  const outcome = useOutcome(ctx, props.id);
+  const [sentAt, setSentAt] = useState<number | null>(null);
+  // the context's bindings resolve as an event's do (web_core reads each {"@path"} from the data model as it runs)
+  const run = (a: Action) => {
+    setSentAt(outcome?.n ?? 0);
+    void ctx.act({ event: { name: a.action, context: a.context && typeof a.context === 'object' && !Array.isArray(a.context) ? a.context : {} } });
+  };
+  const answer = sentAt !== null && outcome && outcome.n > sentAt ? outcome : undefined;
+  const said = answer ? outcomeLine(answer, 'Done.') : undefined;
   const close = (i: number, yes: boolean) => {
     setAsking(null);
     if (yes) run(actions[i]);
@@ -40,6 +52,7 @@ export const Toolbar = define<ToolbarProps>('Toolbar', ({ props, ctx }) => {
         onClick={() => (confirmOf(a.confirm) ? setAsking(i) : run(a))}>{String(a.label ?? a.action)}</button>)}
       {props.menu ? ctx.child(String(props.menu)) : null}
       {!actions.length && !props.menu ? <span className="bma-empty">No action.</span> : null}
+      {said ? <span className={said.alert ? 'as-form-summary as-outcome' : 'as-outcome bma-muted'} role={said.alert ? 'alert' : 'status'}>{said.text}</span> : null}
       {ask && asking !== null ? <ConfirmDialog ask={ask} ctx={ctx} done={yes => close(asking, yes)} /> : null}
     </div>
   );

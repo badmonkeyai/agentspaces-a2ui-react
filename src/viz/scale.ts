@@ -110,3 +110,12 @@ export function axisTicks(categories: readonly string[], centre: (i: number) => 
   const { index, label, x, anchor } = placed[0];
   return { ticks: [{ index, label, x, anchor }], time };
 }
+
+/** A bar with its data end rounded (4px) and its baseline end square, as the method's marks are. */
+export function bar(x: number, y: number, w: number, h: number, up: boolean): string {
+  const r = Math.min(4, w / 2, h);
+  if (h <= 0) return '';
+  return up
+    ? `M${x} ${y + h} V${y + r} Q${x} ${y} ${x + r} ${y} H${x + w - r} Q${x + w} ${y} ${x + w} ${y + r} V${y + h} Z`
+    : `M${x} ${y} V${y + h - r} Q${x} ${y + h} ${x + r} ${y + h} H${x + w - r} Q${x + w} ${y + h} ${x + w} ${y + h - r} V${y} Z`;
+}

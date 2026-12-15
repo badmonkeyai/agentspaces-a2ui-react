@@ -188,37 +188,28 @@ async function run(name: string, args: Record<string, unknown>, ctx: Ctx): Promi
 }
 
 const fns: FunctionImplementation[] = [
-  createFunctionImplementation({ name: 'setValue', returnType: 'void', allowedCallers: 'rendererOnly', requiresUserActivation: true,
-    description: 'writes a value under /_page/ or /form/', schema: z.object({ path: z.string().regex(WRITABLE), value: anyValue.optional() }).strict() },
+  createFunctionImplementation({ name: 'setValue', returnType: 'void', allowedCallers: 'rendererOnly', requiresUserActivation: true, schema: z.object({ path: z.string().regex(WRITABLE), value: anyValue.optional() }).strict() },
   (args, ctx) => { writeValue(args.path, args.value, ctx as Ctx); }),
-  createFunctionImplementation({ name: 'toggleFilter', returnType: 'void', allowedCallers: 'rendererOnly', requiresUserActivation: true,
-    description: 'adds or removes a value in /_page/filters/<field>', schema: z.object({ field: z.string().regex(FIELD), value: anyValue }).strict() },
+  createFunctionImplementation({ name: 'toggleFilter', returnType: 'void', allowedCallers: 'rendererOnly', requiresUserActivation: true, schema: z.object({ field: z.string().regex(FIELD), value: anyValue }).strict() },
   args => { toggle(args.field, args.value); }),
-  createFunctionImplementation({ name: 'clearFilters', returnType: 'void', allowedCallers: 'rendererOnly', requiresUserActivation: true,
-    description: 'clears the filters named, or all', schema: z.object({ fields: z.array(z.string()).optional() }).strict() },
+  createFunctionImplementation({ name: 'clearFilters', returnType: 'void', allowedCallers: 'rendererOnly', requiresUserActivation: true, schema: z.object({ fields: z.array(z.string()).optional() }).strict() },
   args => { clear(args.fields); }),
-  createFunctionImplementation({ name: 'openPage', returnType: 'void', allowedCallers: 'rendererOnly', requiresUserActivation: true,
-    description: 'moves to a page and sets page values', schema: z.object({ page: z.string().min(1), params: z.record(z.unknown()).optional() }).strict() },
+  createFunctionImplementation({ name: 'openPage', returnType: 'void', allowedCallers: 'rendererOnly', requiresUserActivation: true, schema: z.object({ page: z.string().min(1), params: z.record(z.unknown()).optional() }).strict() },
   args => { if (!needHost('openPage').openPage(args.page, args.params)) throw new Error(`openPage: this page has no page ${args.page}`); }),
   createFunctionImplementation({ name: 'openOverlay', returnType: 'void', allowedCallers: 'rendererOnly', requiresUserActivation: true,
-    description: 'opens a surface as a drawer or a modal',
     schema: z.object({ surface: z.string().min(1), as: z.enum(['drawer', 'modal']), title: z.string().optional(), width: z.string().regex(/^\d{1,4}(px|rem|%)$/).optional() }).strict() },
   args => { if (!needHost('openOverlay').openOverlay(args as OverlaySpec)) throw new Error(`openOverlay: this page has no surface ${args.surface}`); }),
-  createFunctionImplementation({ name: 'closeOverlay', returnType: 'void', allowedCallers: 'rendererOnly', requiresUserActivation: true,
-    description: 'closes the top overlay', schema: z.object({}).strict() },
+  createFunctionImplementation({ name: 'closeOverlay', returnType: 'void', allowedCallers: 'rendererOnly', requiresUserActivation: true, schema: z.object({}).strict() },
   () => { needHost('closeOverlay').closeOverlay(); }),
-  createFunctionImplementation({ name: 'copy', returnType: 'any', allowedCallers: 'rendererOnly', requiresUserActivation: true,
-    description: 'copies text to the clipboard', schema: z.object({ value: anyValue }).strict() },
+  createFunctionImplementation({ name: 'copy', returnType: 'any', allowedCallers: 'rendererOnly', requiresUserActivation: true, schema: z.object({ value: anyValue }).strict() },
   async args => {
     const clip = typeof navigator === 'undefined' ? undefined : navigator.clipboard;
     if (!clip?.writeText) throw new Error('copy: this page has no clipboard');
     await clip.writeText(args.value === null || args.value === undefined ? '' : typeof args.value === 'object' ? JSON.stringify(args.value) : String(args.value));
   }),
-  createFunctionImplementation({ name: 'export', returnType: 'any', allowedCallers: 'rendererOnly', requiresUserActivation: true,
-    description: 'saves a binding as CSV, or a chart as PNG', schema: z.object({ binding: z.string().min(1), format: z.enum(['csv', 'png']), name: z.string().optional() }).strict() },
+  createFunctionImplementation({ name: 'export', returnType: 'any', allowedCallers: 'rendererOnly', requiresUserActivation: true, schema: z.object({ binding: z.string().min(1), format: z.enum(['csv', 'png']), name: z.string().optional() }).strict() },
   (args, ctx) => exportBinding(args.binding, args.format, args.name, ctx as Ctx)),
-  createFunctionImplementation({ name: 'sequence', returnType: 'any', allowedCallers: 'rendererOnly', requiresUserActivation: true,
-    description: 'runs steps in order; a failure stops the rest', schema: z.object({ calls: z.array(step).min(1).max(SEQUENCE_MAX), source: z.string().optional() }).strict() },
+  createFunctionImplementation({ name: 'sequence', returnType: 'any', allowedCallers: 'rendererOnly', requiresUserActivation: true, schema: z.object({ calls: z.array(step).min(1).max(SEQUENCE_MAX), source: z.string().optional() }).strict() },
   async (args, ctx) => {
     const c = ctx as Ctx;
     for (const s of args.calls) {

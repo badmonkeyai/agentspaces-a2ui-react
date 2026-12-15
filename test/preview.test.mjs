@@ -58,6 +58,19 @@ test('an image draws as an image and a PDF in a frame with no permission, from t
   await p.unmount();
 });
 
+test('an image that fails to load says so in a status line that names it, and points to Download', async () => {
+  const p = await preview('j');
+  const img = p.body().querySelector('img.as-preview-image');
+  assert.ok(img, 'the image is drawn first');
+  await React.act(async () => { img.dispatchEvent(new p.container.ownerDocument.defaultView.Event('error')); });
+  assert.equal(p.body().querySelector('img'), null, 'no broken image is left');
+  const note = p.body().querySelector('.as-preview-broken');
+  assert.equal(note.getAttribute('role'), 'status', 'announced');
+  assert.equal(note.textContent, 'The image photo.jpeg did not load; download it to open it.');
+  assert.equal(p.body().querySelector('a.bma-btn').getAttribute('href'), 'https://feed.example/files/app/r-j', 'Download stays');
+  await p.unmount();
+});
+
 test('HTML and SVG draw as their text and never as a document', async () => {
   for (const [id, words] of [['h', '<script>alert(1)</script><b>bold</b>'], ['s', 'onload="alert(1)"']]) {
     const p = await preview(id);

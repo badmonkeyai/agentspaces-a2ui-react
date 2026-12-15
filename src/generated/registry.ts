@@ -20,6 +20,13 @@ import { Prose as viz_Prose } from '../components/viz/Prose';
 import { TitleBar as viz_TitleBar } from '../components/viz/TitleBar';
 import { Menu as viz_Menu } from '../components/viz/Menu';
 import { Split as viz_Split } from '../components/viz/Split';
+import { Drawer as viz_Drawer } from '../components/viz/Drawer';
+import { FilterBar as viz_FilterBar } from '../components/viz/FilterBar';
+import { Badge as viz_Badge } from '../components/viz/Badge';
+import { ProgressBar as viz_ProgressBar } from '../components/viz/ProgressBar';
+import { Breadcrumb as viz_Breadcrumb } from '../components/viz/Breadcrumb';
+import { EmptyState as viz_EmptyState } from '../components/viz/EmptyState';
+import { DiffViewer as viz_DiffViewer } from '../components/viz/DiffViewer';
 import { ChatInput as widgets_ChatInput } from '../components/widgets/ChatInput';
 import { FileShare as widgets_FileShare } from '../components/widgets/FileShare';
 import { Chat as widgets_Chat } from '../components/widgets/Chat';
@@ -39,7 +46,7 @@ import { TableBlock as blocks_TableBlock } from '../components/blocks/TableBlock
 
 /** The implementations this package draws, by catalog id then name; the basic catalog is web_core's. */
 export const OPEN_IMPLEMENTATIONS: Record<string, Record<string, Implementation>> = {
-  "agentspaces-viz": { Chart: viz_Chart, Visualize: viz_Visualize, DataTable: viz_DataTable, Map: viz_Map, Graph: viz_Graph, GraphView: viz_GraphView, Timeline: viz_Timeline, Report: viz_Report, Notification: viz_Notification, Form: viz_Form, Stat: viz_Stat, Window: viz_Window, Conversation: viz_Conversation, Notice: viz_Notice, Toolbar: viz_Toolbar, KeyValue: viz_KeyValue, Prose: viz_Prose, TitleBar: viz_TitleBar, Menu: viz_Menu, Split: viz_Split },
+  "agentspaces-viz": { Chart: viz_Chart, Visualize: viz_Visualize, DataTable: viz_DataTable, Map: viz_Map, Graph: viz_Graph, GraphView: viz_GraphView, Timeline: viz_Timeline, Report: viz_Report, Notification: viz_Notification, Form: viz_Form, Stat: viz_Stat, Window: viz_Window, Conversation: viz_Conversation, Notice: viz_Notice, Toolbar: viz_Toolbar, KeyValue: viz_KeyValue, Prose: viz_Prose, TitleBar: viz_TitleBar, Menu: viz_Menu, Split: viz_Split, Drawer: viz_Drawer, FilterBar: viz_FilterBar, Badge: viz_Badge, ProgressBar: viz_ProgressBar, Breadcrumb: viz_Breadcrumb, EmptyState: viz_EmptyState, DiffViewer: viz_DiffViewer },
   "agentspaces-widgets": { ChatInput: widgets_ChatInput, FileShare: widgets_FileShare, Chat: widgets_Chat, FileTree: widgets_FileTree, FilePreview: widgets_FilePreview, ConversationList: widgets_ConversationList },
   "agentspaces-geo": { GeoMap: geo_GeoMap, FeatureCard: geo_FeatureCard, FeatureSearch: geo_FeatureSearch, Watchbox: geo_Watchbox, LayerMenu: geo_LayerMenu },
   "agentspaces-blocks": { CodeBlock: blocks_CodeBlock, Diagram: blocks_Diagram, DependencyGraph: blocks_DependencyGraph, ChartBlock: blocks_ChartBlock, TableBlock: blocks_TableBlock },

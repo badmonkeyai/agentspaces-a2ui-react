@@ -4699,6 +4699,742 @@ export const GOLDENS: GoldenSurface[] = [
     "surfaceId": "filepreview-error"
   },
   {
+    "catalogId": "agentspaces-viz",
+    "envelopes": [
+      {
+        "createSurface": {
+          "catalogId": "agentspaces-viz",
+          "surfaceId": "drawer"
+        },
+        "version": "1.0"
+      },
+      {
+        "updateComponents": {
+          "components": [
+            {
+              "children": [
+                "drawer"
+              ],
+              "component": "Column",
+              "id": "root"
+            },
+            {
+              "child": "dossier",
+              "component": "Drawer",
+              "id": "drawer",
+              "open": "/open",
+              "title": "Case C-1001"
+            },
+            {
+              "component": "KeyValue",
+              "id": "dossier",
+              "items": [
+                {
+                  "label": "Peril",
+                  "value": "Fire"
+                }
+              ],
+              "title": "The case"
+            }
+          ],
+          "surfaceId": "drawer"
+        },
+        "version": "1.0"
+      },
+      {
+        "updateDataModel": {
+          "path": "/",
+          "surfaceId": "drawer",
+          "value": {
+            "open": true
+          }
+        },
+        "version": "1.0"
+      }
+    ],
+    "expectText": [
+      "Case C-1001",
+      "Peril",
+      "Fire",
+      "Close"
+    ],
+    "name": "Drawer",
+    "surfaceId": "drawer"
+  },
+  {
+    "catalogId": "agentspaces-viz",
+    "envelopes": [
+      {
+        "createSurface": {
+          "catalogId": "agentspaces-viz",
+          "surfaceId": "filterbar"
+        },
+        "version": "1.0"
+      },
+      {
+        "updateComponents": {
+          "components": [
+            {
+              "children": [
+                "filters"
+              ],
+              "component": "Column",
+              "id": "root"
+            },
+            {
+              "component": "FilterBar",
+              "fields": [
+                {
+                  "field": "peril",
+                  "label": "Peril",
+                  "options": [
+                    "Fire",
+                    "Flood"
+                  ]
+                },
+                {
+                  "field": "severity",
+                  "label": "Severity"
+                }
+              ],
+              "id": "filters",
+              "rows": "/claims",
+              "title": "Filters"
+            }
+          ],
+          "surfaceId": "filterbar"
+        },
+        "version": "1.0"
+      },
+      {
+        "updateDataModel": {
+          "path": "/",
+          "surfaceId": "filterbar",
+          "value": {
+            "claims": [
+              {
+                "peril": "Fire",
+                "severity": "High"
+              },
+              {
+                "peril": "Flood",
+                "severity": "Low"
+              }
+            ]
+          }
+        },
+        "version": "1.0"
+      }
+    ],
+    "expectText": [
+      "Peril",
+      "Fire",
+      "Flood",
+      "Severity",
+      "High",
+      "Low"
+    ],
+    "name": "FilterBar",
+    "surfaceId": "filterbar"
+  },
+  {
+    "catalogId": "agentspaces-viz",
+    "envelopes": [
+      {
+        "createSurface": {
+          "catalogId": "agentspaces-viz",
+          "surfaceId": "badge"
+        },
+        "version": "1.0"
+      },
+      {
+        "updateComponents": {
+          "components": [
+            {
+              "children": [
+                "late"
+              ],
+              "component": "Column",
+              "id": "root"
+            },
+            {
+              "component": "Badge",
+              "id": "late",
+              "text": "Late",
+              "tone": "warning"
+            }
+          ],
+          "surfaceId": "badge"
+        },
+        "version": "1.0"
+      }
+    ],
+    "expectText": [
+      "Late"
+    ],
+    "name": "Badge",
+    "surfaceId": "badge"
+  },
+  {
+    "catalogId": "agentspaces-viz",
+    "envelopes": [
+      {
+        "createSurface": {
+          "catalogId": "agentspaces-viz",
+          "surfaceId": "progressbar"
+        },
+        "version": "1.0"
+      },
+      {
+        "updateComponents": {
+          "components": [
+            {
+              "children": [
+                "done"
+              ],
+              "component": "Column",
+              "id": "root"
+            },
+            {
+              "component": "ProgressBar",
+              "id": "done",
+              "label": "Inspections done",
+              "max": 10,
+              "value": "/done"
+            }
+          ],
+          "surfaceId": "progressbar"
+        },
+        "version": "1.0"
+      },
+      {
+        "updateDataModel": {
+          "path": "/",
+          "surfaceId": "progressbar",
+          "value": {
+            "done": 4
+          }
+        },
+        "version": "1.0"
+      }
+    ],
+    "expectText": [
+      "Inspections done",
+      "4 of 10"
+    ],
+    "name": "ProgressBar",
+    "surfaceId": "progressbar"
+  },
+  {
+    "catalogId": "agentspaces-viz",
+    "envelopes": [
+      {
+        "createSurface": {
+          "catalogId": "agentspaces-viz",
+          "surfaceId": "breadcrumb"
+        },
+        "version": "1.0"
+      },
+      {
+        "updateComponents": {
+          "components": [
+            {
+              "children": [
+                "trail"
+              ],
+              "component": "Column",
+              "id": "root"
+            },
+            {
+              "component": "Breadcrumb",
+              "id": "trail",
+              "items": [
+                {
+                  "label": "Cases",
+                  "page": "cases"
+                },
+                {
+                  "label": "C-1001"
+                }
+              ]
+            }
+          ],
+          "surfaceId": "breadcrumb"
+        },
+        "version": "1.0"
+      }
+    ],
+    "expectText": [
+      "Cases",
+      "C-1001"
+    ],
+    "name": "Breadcrumb",
+    "surfaceId": "breadcrumb"
+  },
+  {
+    "catalogId": "agentspaces-viz",
+    "envelopes": [
+      {
+        "createSurface": {
+          "catalogId": "agentspaces-viz",
+          "surfaceId": "emptystate"
+        },
+        "version": "1.0"
+      },
+      {
+        "updateComponents": {
+          "components": [
+            {
+              "children": [
+                "none"
+              ],
+              "component": "Column",
+              "id": "root"
+            },
+            {
+              "action": {
+                "event": {
+                  "name": "start"
+                }
+              },
+              "actionLabel": "Start an inspection",
+              "component": "EmptyState",
+              "id": "none",
+              "text": "New inspections appear here.",
+              "title": "No cases yet"
+            }
+          ],
+          "surfaceId": "emptystate"
+        },
+        "version": "1.0"
+      }
+    ],
+    "expectText": [
+      "No cases yet",
+      "New inspections appear here.",
+      "Start an inspection"
+    ],
+    "name": "EmptyState",
+    "surfaceId": "emptystate"
+  },
+  {
+    "catalogId": "agentspaces-viz",
+    "envelopes": [
+      {
+        "createSurface": {
+          "catalogId": "agentspaces-viz",
+          "surfaceId": "diffviewer"
+        },
+        "version": "1.0"
+      },
+      {
+        "updateComponents": {
+          "components": [
+            {
+              "children": [
+                "diff"
+              ],
+              "component": "Column",
+              "id": "root"
+            },
+            {
+              "after": "status: Review\nowner: ada",
+              "before": "status: Intake\nowner: ada",
+              "component": "DiffViewer",
+              "id": "diff",
+              "title": "Status"
+            }
+          ],
+          "surfaceId": "diffviewer"
+        },
+        "version": "1.0"
+      }
+    ],
+    "expectText": [
+      "Status",
+      "status: Intake",
+      "status: Review",
+      "owner: ada"
+    ],
+    "name": "DiffViewer",
+    "surfaceId": "diffviewer"
+  },
+  {
+    "catalogId": "agentspaces-viz",
+    "envelopes": [
+      {
+        "createSurface": {
+          "catalogId": "agentspaces-viz",
+          "surfaceId": "form-sections"
+        },
+        "version": "1.0"
+      },
+      {
+        "updateComponents": {
+          "components": [
+            {
+              "children": [
+                "intake"
+              ],
+              "component": "Column",
+              "id": "root"
+            },
+            {
+              "component": "Form",
+              "id": "intake",
+              "sections": [
+                {
+                  "columns": 2,
+                  "fields": [
+                    {
+                      "label": "Policy number",
+                      "name": "policyNumber",
+                      "required": true
+                    },
+                    {
+                      "label": "Inspection date",
+                      "name": "inspectionDate",
+                      "type": "date"
+                    }
+                  ],
+                  "title": "Policy"
+                },
+                {
+                  "fields": [
+                    {
+                      "label": "Peril",
+                      "name": "perilType",
+                      "options": [
+                        "Fire",
+                        "Flood"
+                      ],
+                      "type": "select"
+                    },
+                    {
+                      "label": "Water depth (cm)",
+                      "name": "floodDepth",
+                      "type": "number",
+                      "visibleWhen": {
+                        "eq": "Flood",
+                        "field": "perilType"
+                      }
+                    }
+                  ],
+                  "title": "Damage"
+                }
+              ],
+              "submitAction": "submit_inspection",
+              "submitLabel": "Submit inspection"
+            }
+          ],
+          "surfaceId": "form-sections"
+        },
+        "version": "1.0"
+      }
+    ],
+    "expectText": [
+      "Policy",
+      "Policy number",
+      "Inspection date",
+      "Damage",
+      "Peril",
+      "Submit inspection"
+    ],
+    "name": "Form",
+    "state": "sections",
+    "surfaceId": "form-sections"
+  },
+  {
+    "catalogId": "agentspaces-work",
+    "envelopes": [
+      {
+        "createSurface": {
+          "catalogId": "agentspaces-work",
+          "surfaceId": "stepper"
+        },
+        "version": "1.0"
+      },
+      {
+        "updateComponents": {
+          "components": [
+            {
+              "children": [
+                "intake"
+              ],
+              "component": "Column",
+              "id": "root"
+            },
+            {
+              "component": "Stepper",
+              "id": "intake",
+              "steps": [
+                {
+                  "fields": [
+                    {
+                      "label": "Policy number",
+                      "name": "policyNumber",
+                      "required": true
+                    }
+                  ],
+                  "id": "policy",
+                  "title": "Policy"
+                },
+                {
+                  "fields": [
+                    {
+                      "label": "Peril",
+                      "name": "perilType",
+                      "options": [
+                        "Fire",
+                        "Flood"
+                      ],
+                      "type": "select"
+                    }
+                  ],
+                  "id": "damage",
+                  "title": "Damage"
+                }
+              ],
+              "submitAction": "submit_inspection",
+              "title": "New inspection"
+            }
+          ],
+          "surfaceId": "stepper"
+        },
+        "version": "1.0"
+      }
+    ],
+    "expectText": [
+      "New inspection",
+      "Policy",
+      "Damage",
+      "Policy number",
+      "Next"
+    ],
+    "name": "Stepper",
+    "surfaceId": "stepper"
+  },
+  {
+    "catalogId": "agentspaces-work",
+    "envelopes": [
+      {
+        "createSurface": {
+          "catalogId": "agentspaces-work",
+          "surfaceId": "board"
+        },
+        "version": "1.0"
+      },
+      {
+        "updateComponents": {
+          "components": [
+            {
+              "children": [
+                "board"
+              ],
+              "component": "Column",
+              "id": "root"
+            },
+            {
+              "assigneeField": "assignee",
+              "component": "Board",
+              "id": "board",
+              "laneField": "status",
+              "lanes": [
+                {
+                  "value": "Intake",
+                  "wip": 3
+                },
+                {
+                  "value": "Review"
+                },
+                {
+                  "value": "Done"
+                }
+              ],
+              "moveAction": {
+                "event": {
+                  "context": {
+                    "id": {
+                      "@path": "id"
+                    },
+                    "rev": {
+                      "@path": "rev"
+                    },
+                    "toLane": {
+                      "@path": "toLane"
+                    }
+                  },
+                  "name": "move_claim"
+                }
+              },
+              "rows": "/cards",
+              "subtitleField": "policy",
+              "title": "Claims",
+              "titleField": "title"
+            }
+          ],
+          "surfaceId": "board"
+        },
+        "version": "1.0"
+      },
+      {
+        "updateDataModel": {
+          "path": "/",
+          "surfaceId": "board",
+          "value": {
+            "cards": [
+              {
+                "_key": "c-1",
+                "_rev": 3,
+                "assignee": "ada",
+                "policy": "P-100",
+                "status": "Intake",
+                "title": "Burst pipe"
+              },
+              {
+                "_key": "c-2",
+                "_rev": 1,
+                "assignee": "lin",
+                "policy": "P-200",
+                "status": "Review",
+                "title": "Roof hail"
+              }
+            ]
+          }
+        },
+        "version": "1.0"
+      }
+    ],
+    "expectText": [
+      "Claims",
+      "Intake",
+      "Review",
+      "Done",
+      "Burst pipe",
+      "Roof hail"
+    ],
+    "name": "Board",
+    "surfaceId": "board"
+  },
+  {
+    "catalogId": "agentspaces-work",
+    "envelopes": [
+      {
+        "createSurface": {
+          "catalogId": "agentspaces-work",
+          "surfaceId": "calendar"
+        },
+        "version": "1.0"
+      },
+      {
+        "updateComponents": {
+          "components": [
+            {
+              "children": [
+                "visits"
+              ],
+              "component": "Column",
+              "id": "root"
+            },
+            {
+              "categoryField": "kind",
+              "component": "Calendar",
+              "date": "2026-12-14",
+              "endField": "end",
+              "id": "visits",
+              "rows": "/visits",
+              "startField": "start",
+              "title": "Inspections",
+              "titleField": "title",
+              "view": "agenda"
+            }
+          ],
+          "surfaceId": "calendar"
+        },
+        "version": "1.0"
+      },
+      {
+        "updateDataModel": {
+          "path": "/",
+          "surfaceId": "calendar",
+          "value": {
+            "visits": [
+              {
+                "_key": "v-1",
+                "kind": "roof",
+                "start": "2026-12-14",
+                "title": "Roof inspection"
+              },
+              {
+                "_key": "v-2",
+                "kind": "water",
+                "start": "2026-12-16",
+                "title": "Basement survey"
+              }
+            ]
+          }
+        },
+        "version": "1.0"
+      }
+    ],
+    "expectText": [
+      "Inspections",
+      "Roof inspection",
+      "Basement survey"
+    ],
+    "name": "Calendar",
+    "surfaceId": "calendar"
+  },
+  {
+    "catalogId": "agentspaces-work",
+    "envelopes": [
+      {
+        "createSurface": {
+          "catalogId": "agentspaces-work",
+          "surfaceId": "richeditor"
+        },
+        "version": "1.0"
+      },
+      {
+        "updateComponents": {
+          "components": [
+            {
+              "children": [
+                "notes"
+              ],
+              "component": "Column",
+              "id": "root"
+            },
+            {
+              "component": "RichEditor",
+              "id": "notes",
+              "label": "Adjuster notes",
+              "maxLength": 2000,
+              "value": "/notes"
+            }
+          ],
+          "surfaceId": "richeditor"
+        },
+        "version": "1.0"
+      },
+      {
+        "updateDataModel": {
+          "path": "/",
+          "surfaceId": "richeditor",
+          "value": {
+            "notes": "## Findings\n\n- [x] Roof checked\n- [ ] Basement"
+          }
+        },
+        "version": "1.0"
+      }
+    ],
+    "expectText": [
+      "Adjuster notes"
+    ],
+    "name": "RichEditor",
+    "surfaceId": "richeditor"
+  },
+  {
     "catalogId": "agentspaces-geo",
     "envelopes": [
       {

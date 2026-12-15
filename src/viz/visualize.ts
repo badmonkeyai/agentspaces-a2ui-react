@@ -8,26 +8,27 @@
 // ninth series folded into Other, and the spec a table's "Chart this" guesses from its columns.
 import { numberOf } from './scale';
 
-export type Mark = 'bar' | 'column' | 'line' | 'area' | 'scatter' | 'table';
+export type Mark = 'bar' | 'column' | 'line' | 'area' | 'scatter' | 'table' | 'donut' | 'sparkline';
 export type Aggregate = 'sum' | 'mean' | 'count' | 'none';
-export interface VisualSpec { mark: Mark; x: string; y: string[]; color?: string; aggregate: Aggregate; sort?: string }
+export interface VisualSpec { mark: Mark; x: string; y: string[]; color?: string; aggregate: Aggregate; sort?: string; xOrder?: string[] }
 export type Row = Record<string, unknown>;
 export interface VPoint { x: string; xValue: number; y: number; n: number }
 export interface VSeries { name: string; color: string; points: VPoint[]; total: number }
 
-const MARKS: readonly Mark[] = ['bar', 'column', 'line', 'area', 'scatter', 'table'];
+const MARKS: readonly Mark[] = ['bar', 'column', 'line', 'area', 'scatter', 'table', 'donut', 'sparkline'];
 const AGGREGATES: readonly Aggregate[] = ['sum', 'mean', 'count', 'none'];
 /** The most series a chart draws in their own hue; past it the rest fold into Other (the dataviz method). */
 export const MAX_SERIES = 8;
 export const OTHER = 'Other';
 
 /** The spec of a Visualize from its properties: the mark (column by default), x, the y columns, color, aggregate, sort. */
-export function specOf(p: { mark?: unknown; x?: unknown; y?: unknown; color?: unknown; aggregate?: unknown; sort?: unknown }): VisualSpec {
+export function specOf(p: { mark?: unknown; x?: unknown; y?: unknown; color?: unknown; aggregate?: unknown; sort?: unknown; xOrder?: unknown }): VisualSpec {
   const mark = MARKS.includes(p.mark as Mark) ? (p.mark as Mark) : 'column';
   const y = Array.isArray(p.y) ? p.y.map(String).filter(Boolean) : typeof p.y === 'string' && p.y ? [p.y] : [];
   return {
     mark, x: typeof p.x === 'string' ? p.x : '', y, color: typeof p.color === 'string' && p.color ? p.color : undefined,
     aggregate: AGGREGATES.includes(p.aggregate as Aggregate) ? (p.aggregate as Aggregate) : 'none', sort: typeof p.sort === 'string' && p.sort ? p.sort : undefined,
+    ...(Array.isArray(p.xOrder) && p.xOrder.length ? { xOrder: p.xOrder.map(String) } : {}),
   };
 }
 
@@ -103,7 +104,7 @@ export function seriesOf(rows: readonly Row[], spec: VisualSpec, hues: readonly 
     }
     return { name: name === '' ? '(blank)' : name, color: hues[i % Math.max(1, hues.length)] ?? '#4477aa', points, total: points.reduce((a, p) => a + p.y, 0) };
   });
-  const categories = sortCategories(xs, series, spec.sort, spec.x);
+  const categories = sortCategories(spec.xOrder && !spec.sort ? ordered(xs, spec.xOrder) : xs, series, spec.sort, spec.x);
   // each series' points in the categories' order, so a line or an area runs left to right across a sorted axis (the
   // points came in the rows' order); a scatter keeps its rows
   if (spec.mark !== 'scatter') {
@@ -111,6 +112,16 @@ export function seriesOf(rows: readonly Row[], spec: VisualSpec, hues: readonly 
     for (const s of series) s.points.sort((a, b) => at.get(a.x)! - at.get(b.x)!);
   }
   return { categories, series };
+}
+
+/**
+ * The categories in a fixed order (xOrder: an enum's values in their own order, such as Low, Medium, High, Critical):
+ * those it lists first in its order, then any it does not list in the order they came.
+ */
+export function ordered(xs: readonly string[], order: readonly string[]): string[] {
+  const at = new Map(order.map((x, i) => [x, i]));
+  const listed = xs.filter(x => at.has(x)).sort((a, b) => at.get(a)! - at.get(b)!);
+  return [...listed, ...xs.filter(x => !at.has(x))];
 }
 
 /** The categories in the sort's order: x or the x column by name, y by the categories' totals; a leading - descends. */

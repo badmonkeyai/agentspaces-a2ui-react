@@ -26,6 +26,7 @@ const STYLE = `
 :host([stacked]) { flex-direction: column; }
 .pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: auto; flex: 1 1 0; }
 .pane[data-collapsed] > slot { display: none; }
+.pane:focus-visible { outline: 2px solid var(--bma-color-accent, #2f5bd3); outline-offset: -2px; }
 .rail { display: none; font: inherit; font-size: var(--bma-font-s, 13px); color: inherit; background: transparent; border: 1px solid var(--bma-color-line, #8a8a8a);
   border-radius: var(--bma-radius, 4px); min-width: 32px; min-height: 32px; padding: 4px; cursor: pointer; }
 .pane[data-collapsed] { flex: 0 0 auto !important; }
@@ -59,10 +60,32 @@ export class AgentSpacesSplit extends HTMLElement {
   connectedCallback() {
     this.build();
     if (typeof ResizeObserver !== 'undefined' && !this.observer) {
-      this.observer = new ResizeObserver(() => this.stack());
+      this.observer = new ResizeObserver(() => { this.stack(); this.reach(); });
       this.observer.observe(this);
     }
     this.stack();
+    this.reach();
+  }
+
+  /**
+   * A pane whose content overflows it scrolls, and a scrolling region needs a keyboard way in (WCAG 2.1.1; axe
+   * scrollable-region-focusable, found by the gallery at 375 px in the A2UI Remix themes round, 2026-12-15): such a pane
+   * becomes a named group in the tab order (a group, not a region: two splits may name panes alike, and a landmark's
+   * name must be unique), and gives that up when its content fits again.
+   */
+  reach() {
+    this.root.querySelectorAll<HTMLElement>('.pane').forEach((pane, i) => {
+      const scrolls = !this.collapsed[i] && (pane.scrollHeight > pane.clientHeight + 1 || pane.scrollWidth > pane.clientWidth + 1);
+      if (scrolls) {
+        pane.setAttribute('tabindex', '0');
+        pane.setAttribute('role', 'group');
+        pane.setAttribute('aria-label', this.specs[i]?.label || this.specs[i]?.id || `Pane ${i + 1}`);
+      } else if (pane.hasAttribute('tabindex')) {
+        pane.removeAttribute('tabindex');
+        pane.removeAttribute('role');
+        pane.removeAttribute('aria-label');
+      }
+    });
   }
 
   disconnectedCallback() {
@@ -99,6 +122,11 @@ export class AgentSpacesSplit extends HTMLElement {
       parts.push(`<div class="pane" part="pane" data-index="${i}"><button type="button" class="rail" part="rail" aria-expanded="false"></button><slot name="pane-${i}"></slot></div>`);
     });
     this.root.innerHTML = parts.join('');
+    // the content drawn into a pane after the split (a surface's data arriving) may make it scroll: judge it again then
+    this.root.querySelectorAll<HTMLSlotElement>('slot').forEach(slot => slot.addEventListener('slotchange', () => {
+      for (const el of slot.assignedElements()) this.observer?.observe(el);
+      this.reach();
+    }));
     this.root.querySelectorAll<HTMLElement>('.rail').forEach((rail, i) => {
       rail.textContent = this.specs[i].label || this.specs[i].id;
       rail.setAttribute('aria-label', 'Open ' + (this.specs[i].label || this.specs[i].id));
@@ -195,6 +223,7 @@ export class AgentSpacesSplit extends HTMLElement {
       sep.setAttribute('aria-valuenow', String(Math.round(share * 100)));
       sep.setAttribute('aria-valuetext', `${this.specs[i].label || this.specs[i].id} ${Math.round(this.sizes[i] * 100)} percent`);
     });
+    this.reach();
   }
 
   private stack() {

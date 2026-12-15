@@ -30,6 +30,9 @@
 // The probe prints content frames a second, frames shown a second, the 95th-percentile and worst gap between content
 // frames, the ticks and pointer moves the page saw, the compositor's counts, the layout time and the WebGL renderer,
 // and writes dist/perf.json.
+// Before the frame rates, the probe holds every entry, every chunk loaded on first use and the main entry's start-up
+// total to its gzip goal (dist/size.json; tools/size-budgets.mjs): a size more than 10% over its goal fails the probe,
+// with or without Chrome.
 // The targets, while panning: 30 frames shown a second, at least 30 pointer moves a second reaching the page, and a
 // picture that moved; and a layout under 2 s. A missed target exits 1.
 //   node tools/perf-probe.mjs [--headful] [--dpr=2] [--seconds=6] [--only=map,graph,graph-svg,hexes]
@@ -42,13 +45,29 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import { judge } from './size-budgets.mjs';
 
 // the package root, whatever directory the probe is run from
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
 const args = Object.fromEntries(process.argv.slice(2).map(a => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v ?? true]; }));
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-if (!existsSync(CHROME)) { console.log('perf-probe: skipped (no Chrome at ' + CHROME + ')'); process.exit(0); }
+// ---- the bundle budgets (tools/size-budgets.mjs): each goal is a size measured on 2026-12-14, and a size more than 10%
+// over its goal fails; one over its goal and within the 10% is reported, not failed
+const kb = n => n === undefined ? 'n/a' : n.toLocaleString('en-US') + ' B';
+function sizeBudgets() {
+  const at = join(ROOT, 'dist/size.json');
+  if (!existsSync(at)) { console.log('size: no dist/size.json; run npm run build first'); return { failed: 1, entries: {} }; }
+  const { rows, failed } = judge(JSON.parse(readFileSync(at, 'utf8')));
+  const entries = {};
+  for (const r of rows) {
+    entries[r.name] = { gzip: r.measured, goal: r.goal, limit: r.limit, verdict: r.verdict };
+    console.log(`size: ${r.name} ${kb(r.measured)} gzipped` + (r.goal === undefined ? '' : ` (goal ${kb(r.goal)}, limit ${kb(r.limit)})`) + `: ${r.verdict}`);
+  }
+  return { failed, entries };
+}
+const sizes = sizeBudgets();
+if (!existsSync(CHROME)) { console.log('perf-probe: frame rates skipped (no Chrome at ' + CHROME + ')'); process.exit(sizes.failed ? 1 : 0); }
 const WIDTH = 2560, HEIGHT = 1440;
 const DPR = Number(args.dpr ?? 1);
 const SECONDS = Number(args.seconds ?? 6);
@@ -422,6 +441,8 @@ try {
   rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   rmSync(dir, { recursive: true, force: true });
 }
+result.sizes = sizes.entries;
+failed += sizes.failed;
 mkdirSync(join(ROOT, 'dist'), { recursive: true });
 writeFileSync(join(ROOT, 'dist/perf.json'), JSON.stringify(result, null, 2) + '\n');
 if (failed) { console.log(`perf-probe: FAILED, ${failed} target(s) missed or step(s) broken (dist/perf.json)`); process.exit(1); }

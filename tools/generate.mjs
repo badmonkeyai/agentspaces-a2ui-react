@@ -11,6 +11,8 @@
 //   catalogs.ts   the open catalog ids and their component names, in the catalogs' order
 //   props.ts      one TypeScript interface per open component from its catalog's property schemas
 //   registry.ts   the implementations this package draws, imported from src/components/<viz|widgets>/<Name>.tsx
+//   work-registry.ts  the agentspaces-work implementations (src/components/work/<Name>.tsx), which the separate bundle
+//                 entry @agentspaces/a2ui-react/work registers, so the main entry carries none of them
 //   goldens.ts    the golden surfaces the gallery draws and the conformance test checks
 //   look.ts       the look-and-feel JSON Schema and its TypeScript type
 //   SOURCE.json   the digest of every input and output
@@ -37,6 +39,7 @@ const INPUTS = {
   'agentspaces-widgets': join(a2ui, 'src/main/resources/catalogs/agentspaces-widgets/catalog.json'),
   'agentspaces-geo': join(a2uiGeo, 'src/main/resources/catalogs/agentspaces-geo/catalog.json'),
   'agentspaces-blocks': join(a2ui, 'src/main/resources/catalogs/agentspaces-blocks/catalog.json'),
+  'agentspaces-work': join(a2ui, 'src/main/resources/catalogs/agentspaces-work/catalog.json'),
   goldens: join(a2ui, 'src/test/resources/golden/surfaces.json'),
   geoGoldens: join(a2uiGeo, 'src/test/resources/golden/surfaces.json'),
   look: join(a2ui, 'src/main/resources/catalogs/look-and-feel.schema.json'),
@@ -46,16 +49,18 @@ const INPUTS = {
  * platform's own approvals and events. This package draws Chat, FileTree and FilePreview, and
  * their aliases ChatInput, Conversation and FileShare through them.
  */
-const HOSTED = { 'agentspaces-viz': [], 'agentspaces-widgets': ['ApprovalCard', 'TimelineStrip'], 'agentspaces-geo': [], 'agentspaces-blocks': [] };
+const HOSTED = { 'agentspaces-viz': [], 'agentspaces-widgets': ['ApprovalCard', 'TimelineStrip'], 'agentspaces-geo': [], 'agentspaces-blocks': [], 'agentspaces-work': [] };
 const DRAWN = ['agentspaces-viz', 'agentspaces-widgets', 'agentspaces-geo', 'agentspaces-blocks'];
+/** The catalogs drawn by a bundle entry of their own, not the main entry: the entry registers them when a page imports it. */
+const ENTRIES = ['agentspaces-work'];
 /** The folder of each drawn catalog's implementations. */
-const FOLDERS = { 'agentspaces-viz': 'viz', 'agentspaces-widgets': 'widgets', 'agentspaces-geo': 'geo', 'agentspaces-blocks': 'blocks' };
+const FOLDERS = { 'agentspaces-viz': 'viz', 'agentspaces-widgets': 'widgets', 'agentspaces-geo': 'geo', 'agentspaces-blocks': 'blocks', 'agentspaces-work': 'work' };
 const OUT = join(pkg, 'src/generated');
 
 const read = p => { if (!existsSync(p)) throw new Error('missing input ' + p); return readFileSync(p, 'utf8'); };
 const sha = s => createHash('sha256').update(s).digest('hex');
 const inputs = Object.fromEntries(Object.entries(INPUTS).map(([k, p]) => [k, read(p)]));
-const catalogs = Object.fromEntries(['agentspaces-viz', 'agentspaces-widgets', 'agentspaces-geo', 'agentspaces-blocks'].map(k => [k, JSON.parse(inputs[k])]));
+const catalogs = Object.fromEntries(['agentspaces-viz', 'agentspaces-widgets', 'agentspaces-geo', 'agentspaces-blocks', 'agentspaces-work'].map(k => [k, JSON.parse(inputs[k])]));
 // agentspaces-a2ui's goldens, then agentspaces-a2ui-geo's (the geo catalog's components, srad/agentspaces-geo.md phase 2)
 const goldens = { surfaces: [...JSON.parse(inputs.goldens).surfaces, ...JSON.parse(inputs.geoGoldens).surfaces] };
 const look = JSON.parse(inputs.look);
@@ -127,6 +132,12 @@ registryTs += `\n/** The implementations this package draws, by catalog id then 
 for (const id of DRAWN) registryTs += `  ${JSON.stringify(id)}: { ${drawn(id).map(n => `${n}: ${FOLDERS[id]}_${n}`).join(', ')} },\n`;
 registryTs += `};\n`;
 
+let workRegistryTs = header + `import type { Implementation } from '../renderer/implementation';\n`;
+for (const id of ENTRIES) for (const name of drawn(id)) workRegistryTs += `import { ${name} as ${FOLDERS[id]}_${name} } from '../components/${FOLDERS[id]}/${name}';\n`;
+workRegistryTs += `\n/** The implementations of the catalogs a bundle entry of their own draws, by catalog id then name. */\nexport const ENTRY_IMPLEMENTATIONS: Record<string, Record<string, Implementation>> = {\n`;
+for (const id of ENTRIES) workRegistryTs += `  ${JSON.stringify(id)}: { ${drawn(id).map(n => `${n}: ${FOLDERS[id]}_${n}`).join(', ')} },\n`;
+workRegistryTs += `};\n`;
+
 const goldensTs = header + `/** The golden surfaces of agentspaces-a2ui (src/test/resources/golden/surfaces.json): the envelopes and the text a person must find; a frame component has four (full, empty, loading, error). */\nexport interface GoldenSurface { name: string; state?: string; surfaceId: string; catalogId: string; envelopes: Array<Record<string, unknown>>; expectText: string[] }\nexport const GOLDENS: GoldenSurface[] = ${JSON.stringify(goldens.surfaces, null, 2)};\n`;
 const lookTs = header + `/** The look-and-feel JSON Schema of the open library, and the shape a renderer takes. */\nexport const LOOK_SCHEMA = ${JSON.stringify(look, null, 2)} as const;
 export interface ModeTokens {
@@ -135,16 +146,17 @@ export interface ModeTokens {
   space?: { unit?: number; density?: 'comfortable' | 'compact' };
   radius?: number;
   shadow?: 'none' | 'soft' | 'strong';
+  finish?: 'flat' | 'gradient';
 }
 export interface LookAndFeel { schemaVersion: 1; id: string; name?: string; tokens: ModeTokens; dark?: ModeTokens; texture?: { fill?: 'diagonal' | 'dots' | 'none' }; validated?: { at?: string; by?: string; ok?: boolean }; version?: number; state?: string }
 `;
 
-const outputs = { 'catalogs.ts': catalogsTs, 'props.ts': propsTs, 'registry.ts': registryTs, 'goldens.ts': goldensTs, 'look.ts': lookTs };
+const outputs = { 'catalogs.ts': catalogsTs, 'props.ts': propsTs, 'registry.ts': registryTs, 'work-registry.ts': workRegistryTs, 'goldens.ts': goldensTs, 'look.ts': lookTs };
 const source = { inputs: Object.fromEntries(Object.entries(INPUTS).map(([k, p]) => [k, { path: p.replace(resolve(pkg, '..') + '/', ''), sha256: sha(inputs[k]) }])), outputs: Object.fromEntries(Object.entries(outputs).map(([k, v]) => [k, sha(v)])) };
 outputs['SOURCE.json'] = JSON.stringify(source, null, 2) + '\n';
 
 const problems = [];
-for (const id of DRAWN) {
+for (const id of [...DRAWN, ...ENTRIES]) {
   const dir = join(pkg, 'src/components', FOLDERS[id]);
   for (const name of drawn(id)) if (!existsSync(join(dir, name + '.tsx'))) problems.push(`${id}/${name}: write src/components/${FOLDERS[id]}/${name}.tsx`);
   for (const f of readdirSync(dir)) if (f.endsWith('.tsx') && !drawn(id).includes(f.slice(0, -4))) problems.push(`src/components/${FOLDERS[id]}/${f} is not a component this package draws: add it to the catalog or remove it`);

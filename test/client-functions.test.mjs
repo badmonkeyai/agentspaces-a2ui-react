@@ -27,7 +27,7 @@ async function draw(envelopes, extra = {}) {
   return { ...m, heard };
 }
 const press = async (container, label) => {
-  const b = [...container.querySelectorAll('button')].find(x => x.textContent === label);
+  const b = [...container.querySelectorAll('button')].find(x => x.textContent.trim() === label);
   assert.ok(b, 'a button ' + label);
   await click(b);
   await flush();
@@ -52,7 +52,6 @@ test('setValue, toggleFilter and clearFilters change the page state on a press, 
     ['fire', 'Fire', fc('toggleFilter', { field: 'peril', value: 'Fire' })],
     ['flood', 'Flood', fc('toggleFilter', { field: 'peril', value: 'Flood' })],
     ['clear', 'Clear', fc('clearFilters')],
-    ['bad', 'Bad', fc('setValue', { path: '/rows/0/id', value: 'x' })],
   ], { rows: [{ id: 'c-1' }] }));
   await press(container, 'Pick');
   assert.equal(ui.pageGet('/_page/selectedId'), 'c-1', 'the binding resolved on the press');
@@ -65,12 +64,15 @@ test('setValue, toggleFilter and clearFilters change the page state on a press, 
   await press(container, 'Clear');
   assert.equal(ui.pageGet('/_page/filters'), undefined);
   assert.equal(ui.filterAdmits('peril', 'Hail'), true, 'no filter admits every value');
-  await press(container, 'Bad');
-  assert.equal(ui.pageGet('/_page/selectedId'), 'c-1');
-  assert.ok(heard.problems.some(p => /setValue/.test(p)), 'a write outside /_page/ and /form/ is refused and named');
   assert.deepEqual(heard.actions, []);
   assert.deepEqual(heard.calls, [], 'no client function went to the agent');
+  assert.deepEqual(heard.problems, []);
   await unmount();
+  // a write outside /_page/ and /form/ fails its declaration: the surface's update is refused and named
+  const bad = await draw(surface('b', [['bad', 'Bad', fc('setValue', { path: '/rows/0/id', value: 'x' })]]));
+  assert.equal(bad.container.querySelectorAll('button').length, 0);
+  assert.ok(bad.heard.problems.some(p => /setValue/.test(p) && /path/.test(p)), bad.heard.problems.join('; '));
+  await bad.unmount();
 });
 
 test('a sequence runs its steps in order, ends with an event that names its source, and a failing step stops the rest', async () => {
@@ -119,7 +121,7 @@ test('openPage, openOverlay and closeOverlay drive the shell; the overlay takes 
   const { container, unmount } = await mount(React.createElement(ui.Pages, { surfaces: ['intake', 'cases', 'editor'], render,
     shell: { nav: { kind: 'tabs', pages: [{ page: 'intake', title: 'Intake' }, { page: 'cases', title: 'Cases' }] } } }));
   await flush();
-  const edit = [...container.querySelectorAll('button')].find(b => b.textContent === 'Edit');
+  const edit = [...container.querySelectorAll('button')].find(b => b.textContent.trim() === 'Edit');
   edit.focus();
   await press(container, 'Edit');
   const dialog = container.querySelector('.as-overlay[data-page="editor"]');

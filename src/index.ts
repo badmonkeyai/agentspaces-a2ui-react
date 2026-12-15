@@ -12,10 +12,11 @@ export { Surfaces, withAgentCalls, AGENT_FUNCTION_TIMEOUT_MS, type SurfacesProps
 export { appendEnvelope, SUPERSEDED } from './renderer/envelopes';
 export { catalogs, declares, runsInRenderer, registerComponents, registerAlias, registerFunctions, catalogFromDocument, BASIC_ID } from './renderer/catalogs';
 export { createFunctionImplementation, type FunctionImplementation } from '@a2ui/web_core/v1_0';
-export { define, useData, usePaths, useRows, useArrived, fmt, FaultContext, uploaders, fileSources, agentFunctions, PAGE_PATH, pageGet, pageSet, pageSubscribe, resetPageState, type Ctx, type ComponentProps, type Implementation, type UploadOptions, type UploadAnswer, type FileRef, type FileSource } from './renderer/implementation';
+export { define, useData, usePaths, useRows, useArrived, fmt, FaultContext, bindScope, uploaders, fileSources, agentFunctions, PAGE_PATH, pageGet, pageSet, pageSubscribe, resetPageState, type Ctx, type ComponentProps, type Implementation, type UploadOptions, type UploadAnswer, type FileRef, type FileSource } from './renderer/implementation';
 export { LookAndFeelProvider, useLook } from './look/provider';
-export { cssVariables, stylesheet, modeTokens, withAlpha, DEFAULT_LOOK } from './look/css';
-export { validatePalette, validateLook, type PaletteReport, type PaletteCheck } from './look/palette';
+export { cssVariables, stylesheet, modeTokens, withAlpha, sheens, isDarkSurface, SHEEN, DEFAULT_LOOK } from './look/css';
+export { BUILT_IN_LOOKS, builtInLook, hasDarkMode } from './look/themes';
+export { validatePalette, validateLook, textContrast, contrast, type PaletteReport, type PaletteCheck } from './look/palette';
 export { Markdown } from './viz/Markdown';
 export { WindowPanel, placementOf, type WindowPanelProps, type Placement } from './viz/WindowPanel';
 export { bearing, headingOf, polygonOf, inside, iconUrl, iconName, ICON_NAMES, KeyOrder, TrailBook, trailOf, hueOf, layersOf, boundsOf, rowsOf, positioned, severityOf, labelOf, legendName, LAYER_KINDS, type LayerSpec, type MapLayer, type Row, type LayerKind } from './viz/geo';
@@ -33,6 +34,8 @@ export { featureOf, styleOf, kindMatches, kindOf, featureLayers, freshFeatures, 
 export { usePicks, type Picks } from './viz/pick';
 export { registerBasemap, basemapNames, basemapStyle, plainStyle, type BasemapStyle } from './viz/basemaps';
 export { loadGeo } from './components/geo/load';
+// the deprecated Chart, Map and Graph draw from a chunk of their own, loaded on first use or ahead by a page that names them
+export { loadDeprecatedViews } from './viz/deprecated/load';
 // GeoMap's draw control (GEO-F-21): the design's option read with its defaults, the drawing's state machine, the geodesic
 // circle and the action's context; pure, so a host or an agent's tests reach them without a map
 export { drawSpec, drawStep, drawContext, sketchOf, circleRing, polygonRing, distanceMeters, destination, radiusText, nameOf, round6, wrapLon, IDLE as DRAW_IDLE, DRAW_LABEL, DRAW_MIN_VERTICES, DRAW_MAX_VERTICES, DRAW_DEFAULT_VERTICES, CIRCLE_VERTICES, NAME_MAX as DRAW_NAME_MAX, RADIUS_MIN_M, RADIUS_MAX_M, type DrawSpec, type DrawShape, type DrawState, type DrawEvent, type DrawStep, type DrawContext, type LonLat } from './geo/draw';
@@ -41,17 +44,19 @@ export { hexOf, hexCell, hexId, parseHex, tryParseHex, hexCenter, hexBoundary, h
 export { sequentialRamp, lookRamp, rampDomain, rampStep, rampColor, rampBounds, RAMP_STEPS, type RampDomain } from './viz/ramp';
 export { rowFilterOf, rowTest, filterRows, type RowFilter } from './viz/filter';
 export { heatOf, heatSpecOf, selects as heatSelects, cellKey as heatCellKey, MAX_FACETS, type Heat, type HeatSpec, type HeatCell, type HeatFacet } from './viz/heatmap';
-export { HeatmapView } from './viz/HeatmapView';
+// the heatmap, the file tree and the conversation, workspace and split layouts draw from chunks of their own too, loaded
+// on first use or ahead by a page that names them
+export { HeatmapView, loadHeatmap } from './viz/heatmap-load';
 export { specOf, missingColumns, seriesOf, sortCategories, guessSpec, MAX_SERIES, OTHER, type VisualSpec, type VSeries, type VPoint, type Mark, type Aggregate } from './viz/visualize';
 export { axisTicks, textWidth, AXIS_LABEL_MAX, type AxisTick } from './viz/scale';
 export { graphOf, graphOfFeatures, layout as graphLayout, kindHues, graphDrawing, graphViewState, nearestNode, nodeOn, edgeOn, GRAPH_WEBGL_PAST, type Graph, type GNode, type GEdge, type GraphLayout, type Positions, type GraphCamera } from './viz/graph';
 export { VisualizeView } from './components/viz/Visualize';
-export { FileTreeView, type TreeOptions } from './components/widgets/FileTree';
+export { FileTreeView, loadFileTree, type TreeOptions } from './components/widgets/FileTree';
 export { previewKind } from './components/widgets/FilePreview';
 export { FrameContext, useFrame, useFrameProvider, useBarClaim, type Frame } from './frame/frame';
 export { commands, onCommands, useCommands, type Command } from './frame/commands';
 export { CommandPalette, opensPalette, filterCommands } from './frame/CommandPalette';
-export { Pages, currentPage, bannerOf, BANNER_MAX, workspaceWidth, WORKSPACE_WIDTHS, WORKSPACE_NARROW, type PagesProps, type Navigation, type NavPage, type Layout, type LayoutPane, type SplitLayout, type ConversationLayout, type WorkspaceLayout, type WorkspaceRegion, type Area } from './frame/Pages';
+export { Pages, loadLayouts, currentPage, bannerOf, BANNER_MAX, workspaceWidth, WORKSPACE_WIDTHS, WORKSPACE_NARROW, type PagesProps, type Navigation, type NavPage, type Layout, type LayoutPane, type SplitLayout, type ConversationLayout, type WorkspaceLayout, type WorkspaceRegion, type Area } from './frame/Pages';
 export { GeoPages, GeoWindow, GeoFrameContext, useGeoFrame, useWindowStates, useDetailsWindow, placeDocked, shareOut, dockInsets, dockedSize, fitStates, fitRect, tableNeed, contentHeight, MIN_W, MIN_H, NARROW_PX, TABLE_MIN_W, TABLE_MAX_W, TABLE_MAX_H_SHARE, FIT_MIN_H, DETAILS, type GeoLayout, type GeoWindowSpec, type GeoFrame, type GeoOverlay, type Dock, type PickCause, type DockedPlace, type DockLimits, type WindowState, type GeoWindowProps } from './frame/geo';
 export { Shell, PageLayoutView, composedBy, isPageLayout, SHELL_NAV_KINDS, RAIL_NARROW, type ShellProps, type ShellSpec, type ShellNav, type ShellNavPage, type PageLayout } from './frame/Shell';
 export { GridLayout, gridSpans, type GridLayoutSpec, type GridArea } from './frame/GridLayout';
@@ -59,6 +64,13 @@ export { MasterDetailLayout, selectionPathOf, masterSizeOf, MASTER_DETAIL_SPLIT_
 export { useUrlState, readFragment, writeFragment, encodeValue, decodeValue, restoreFromFragment, setFragmentParam, type UrlStateSpec } from './frame/UrlState';
 export { useWidth, useNarrowerThan } from './frame/size';
 export { CLIENT_FUNCTIONS, CLIENT_FUNCTION_NAMES, CLIENT_FUNCTIONS_CATALOG, SEQUENCE_MAX, WRITABLE, setPageHost, exporters, filterAdmits, toCsv, csvCell, download, chartPng, type PageHost, type OverlaySpec, type Exporter, type ClientFunctionName } from './renderer/functions';
+export { useFilters, useFilteredRows, filtersOn, admits, admitsValue, filtering, type Filters } from './viz/crossfilter';
+export { FieldInput, FIELD_TYPES, fieldOf, fieldsFromSchema, schemaPath, visible, checkField, checkAll, storedFile, type Field, type FieldType, type Option, type StoredFile } from './viz/fields';
+// what came of a component's action, as its host writes it at /form/<id>/_outcome; figures grouped by the locale
+export { outcomeOf, outcomeLine, outcomePath, useOutcome, type Outcome, type OutcomeState } from './viz/outcome';
+export { figure } from './viz/figures';
+export { ExportControls } from './viz/ExportControls';
+export { foldRows } from './components/viz/Stat';
 export { Gallery, goldenTitle, type GalleryProps } from './frame/Gallery';
 export { Icon, ICONS } from './frame/icons';
 export { OPEN_CATALOGS, HOSTED, type OpenCatalogId } from './generated/catalogs';

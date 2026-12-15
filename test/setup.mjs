@@ -16,10 +16,16 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const React = await import('react');
 const { createRoot } = await import('react-dom/client');
 export const ui = await import('../dist/index.js');
+// the work catalog is a bundle entry of its own: importing it registers its components (its imports are the main entry's)
+export const work = await import('../dist/work.js');
 // the golden surfaces are the gallery entry's, not the main entry's (audit F8)
 export const { GOLDENS } = await import('../dist/gallery/index.js');
 // the geo drawings are a chunk a page loads on first use; the tests load it ahead, so a geo surface draws at once
 await ui.loadGeo();
+// so are the deprecated Chart, Map and Graph, unless a test sets AS_LAZY_DEPRECATED to watch the first load
+if (!globalThis.AS_LAZY_DEPRECATED) await ui.loadDeprecatedViews();
+// so are the conversation, workspace and split layouts, the heatmap and the file tree, unless a test sets AS_LAZY_VIEWS
+if (!globalThis.AS_LAZY_VIEWS) await Promise.all([ui.loadLayouts(), ui.loadHeatmap(), ui.loadFileTree()]);
 export { React };
 
 /** Renders an element; returns the container and the unmount. */

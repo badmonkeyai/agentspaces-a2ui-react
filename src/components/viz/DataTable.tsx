@@ -26,8 +26,14 @@
 // kismet-life-patterns §10.13: a list in a cell reads as its first LIST_MAX items joined by "; " and "+N" for the rest
 // (its whole text in the cell's title); a column whose text runs long (LONG_TEXT characters in a row on the page) keeps
 // a reading width (class as-long), so a note is not squeezed to a word a line; and the row buttons wrap, never overflow.
+// bulk: a checkbox column of its own (beside select's) picks rows by their record key, kept by key across sort, filter,
+// paging and scrolling; the header's checkbox picks every row the table shows (after its filter, across its pages); while
+// any is picked, a toolbar says how many and offers each bulk action as a button, which dispatches the action once with
+// {keys, submission} (at most BULK_MAX keys, and an id for the press) and clears the picks. Each change is said in the
+// table's polite live region; a key that leaves the rows leaves the picks.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { define, fmt, useArrived, useData } from '../../renderer/implementation';
+import { figure } from '../../viz/figures';
 import { useGeoFrame } from '../../frame/geo';
 import { geoState, keysOf, MAX_PICKED, pickHue } from '../../viz/features';
 import { filterRows, rowFilterOf } from '../../viz/filter';
@@ -36,10 +42,14 @@ import type { DataTableProps } from '../../generated/props';
 import { useLook } from '../../look/provider';
 import { guessSpec } from '../../viz/visualize';
 import { VisualizeView } from './Visualize';
+import { useFilteredRows } from '../../viz/crossfilter';
+import { ExportControls } from '../../viz/ExportControls';
 
 const ROW_H = 28, VIEW_H = 360, OVERSCAN = 6;
 /** The most items of a list a cell shows before "+N", and the length of text that makes a column a long one. */
 export const LIST_MAX = 5, LONG_TEXT = 40;
+/** The most keys one bulk action names. */
+export const BULK_MAX = 100;
 
 export const DataTable = define<DataTableProps>('DataTable', ({ props, ctx }) => {
   const bound = useData<unknown>(ctx, props.rows);
@@ -51,7 +61,9 @@ export const DataTable = define<DataTableProps>('DataTable', ({ props, ctx }) =>
   // rowFilter (GEO-M-12): the rows whose columns equal the value at its path, every row while that value is empty
   const rowFilter = rowFilterOf(props.rowFilter);
   const filterValue = useData<unknown>(ctx, rowFilter?.path);
-  const rows = useMemo(() => filterRows(all, rowFilter, filterValue), [all, rowFilter?.path, rowFilter?.match.join('\n'), filterValue]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ruled = useMemo(() => filterRows(all, rowFilter, filterValue), [all, rowFilter?.path, rowFilter?.match.join('\n'), filterValue]); // eslint-disable-line react-hooks/exhaustive-deps
+  // cross-filtering: the page filters the table follows (filterBy) keep the rows they admit
+  const rows = useFilteredRows(ruled, props.filterBy) as Record<string, unknown>[];
   const columns = props.columns ?? [];
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(() => (props.sort ? { key: props.sort.replace(/^-/, ''), dir: props.sort.startsWith('-') ? -1 : 1 } : null));
   const [filter, setFilter] = useState('');
@@ -138,6 +150,45 @@ export const DataTable = define<DataTableProps>('DataTable', ({ props, ctx }) =>
     tell(text);
   }, [keysKey, all]); // eslint-disable-line react-hooks/exhaustive-deps
   const refuse = () => tell(`At most ${max} at a time; clear one first.`);
+  // bulk: the picked record keys, in the order picked
+  const bulk = props.bulk && typeof props.bulk === 'object' && typeof props.bulk.key === 'string' && props.bulk.key && Array.isArray(props.bulk.actions)
+    ? { key: props.bulk.key, label: typeof props.bulk.label === 'string' && props.bulk.label.trim() ? props.bulk.label.trim() : 'Select',
+        actions: props.bulk.actions.filter(a => a && typeof a.action === 'string' && a.action && typeof a.label === 'string' && a.label.trim()) }
+    : undefined;
+  const bulkOn = Boolean(bulk && bulk.actions.length);
+  const bulkKey = (r: Record<string, unknown>) => { const v = bulk ? r[bulk.key] : undefined; return typeof v === 'string' && v ? v : typeof v === 'number' && Number.isFinite(v) ? String(v) : ''; };
+  const [chosen, setChosen] = useState<string[]>([]);
+  const counted = (n: number) => `${n} ${noun(n)} selected.`;
+  const choose = (next: string[], more = '') => { setChosen(next); tell(next.length ? counted(next.length) + more : 'No row selected.' + more); };
+  const chooseOne = (k: string) => {
+    if (chosen.includes(k)) { choose(chosen.filter(x => x !== k)); return; }
+    if (chosen.length >= BULK_MAX) { tell(`At most ${BULK_MAX} rows at a time; clear one first.`); return; }
+    choose([...chosen, k]);
+  };
+  const shownKeys = bulkOn ? shown.map(bulkKey).filter(Boolean) : [];
+  const allShown = shownKeys.length > 0 && shownKeys.every(k => chosen.includes(k));
+  const someShown = shownKeys.some(k => chosen.includes(k));
+  const chooseShown = () => {
+    if (allShown) { choose(chosen.filter(k => !shownKeys.includes(k))); return; }
+    const fresh = shownKeys.filter(k => !chosen.includes(k));
+    const room = Math.max(0, BULK_MAX - chosen.length);
+    choose([...chosen, ...fresh.slice(0, room)], fresh.length > room ? ` At most ${BULK_MAX} at a time, so ${fresh.length - room} shown ${noun(fresh.length - room)} ${fresh.length - room === 1 ? 'is' : 'are'} not selected.` : '');
+  };
+  const runBulk = (a: { action: string; label: string }) => {
+    const keys = chosen.slice(0, BULK_MAX);
+    if (!keys.length) return;
+    const submission = globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2);
+    ctx.dispatch(a.action, { keys, submission });
+    setChosen([]);
+    tell(`${a.label.trim()}: sent for ${keys.length} ${noun(keys.length)}. No row selected.`);
+  };
+  // a key that leaves the rows leaves the picks (a filter is a view: a filtered-out row stays picked)
+  const allKeys = useMemo(() => (bulkOn ? new Set(all.map(bulkKey).filter(Boolean)) : undefined), [all, bulkOn, bulk?.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!allKeys || !chosen.length) return;
+    const kept = chosen.filter(k => allKeys.has(k));
+    if (kept.length < chosen.length) choose(kept, ` ${chosen.length - kept.length} left the table.`);
+  }, [allKeys]); // eslint-disable-line react-hooks/exhaustive-deps
   // a row action's pick (GEO-D-10), as a watchbox's: the first eight keys the row's column lists, in its order; inside a
   // GeoLayout the keys no select table lists are left out, unless the action also dispatches (pick.dispatch), which asks
   // for the keys' rows: then every key is picked and shows as its rows arrive; what it showed and left out are said
@@ -200,7 +251,7 @@ export const DataTable = define<DataTableProps>('DataTable', ({ props, ctx }) =>
   const focusable = Boolean(sel && typeof sel.focus === 'string' && sel.focus);
   const { tokens } = useLook();
   const hueOf = (k: string) => { const i = picked.indexOf(k); return i >= 0 ? pickHue(i, tokens.color.categorical) : undefined; };
-  const span = columns.length + (sel ? 1 : 0) + (props.rowAction ? 1 : 0) + (rowActions.length ? 1 : 0);
+  const span = columns.length + (bulkOn ? 1 : 0) + (sel ? 1 : 0) + (props.rowAction ? 1 : 0) + (rowActions.length ? 1 : 0);
   const sortBy = (key: string) => setSort(s => (s && s.key === key ? { key, dir: s.dir === 1 ? -1 : 1 } : { key, dir: 1 }));
   const emptyText = typeof props.emptyText === 'string' && props.emptyText.trim() ? props.emptyText.trim() : 'No row yet.';
   const filteredOut = rows.length < all.length;
@@ -219,14 +270,24 @@ export const DataTable = define<DataTableProps>('DataTable', ({ props, ctx }) =>
       <div className="bma-table-tools">
         {props.filter !== false ? <input type="search" placeholder="Filter" aria-label="filter rows" value={filter} onChange={e => { setFilter(e.target.value); setPage(0); }} /> : null}
         <span className="bma-muted bma-small">{shown.length === all.length ? `${all.length} ${noun(all.length)}` : `${shown.length} of ${all.length} ${noun(all.length)}`}</span>
+        <ExportControls ctx={ctx} binding={props.rows} formats={props.export} />
         {guessed ? <button type="button" className="bma-btn" onClick={() => setCharted(true)} title={`a ${guessed.mark} chart of ${guessed.y.join(', ')} by ${guessed.x}`}>Chart this</button> : null}
         {sel && picked.length ? <button type="button" className="bma-btn as-pick-clear" onClick={() => { picks.set([], 'The picks were cleared; the map shows every layer.'); anchor.current = undefined; }}>Clear ({picked.length})</button> : null}
         {pageSize && pages > 1 ? <span className="bma-small"><button type="button" className="bma-btn" disabled={page === 0} onClick={() => setPage(p => p - 1)}>‹</button> page {page + 1} of {pages} <button type="button" className="bma-btn" disabled={page >= pages - 1} onClick={() => setPage(p => p + 1)}>›</button></span> : null}
       </div>
+      {bulkOn && chosen.length ? (
+        <div className="as-bulk-bar" role="toolbar" aria-label="Bulk actions">
+          <span className="as-bulk-count">{counted(chosen.length).slice(0, -1)}</span>
+          {bulk!.actions.map(a => <button key={a.action} type="button" className="bma-btn primary" onClick={() => runBulk(a)}>{a.label.trim()}</button>)}
+          <button type="button" className="bma-btn" onClick={() => choose([])}>Clear selection</button>
+        </div>
+      ) : null}
       <div className="bma-table-wrap" ref={body} tabIndex={0} role="region" aria-label={tableName} style={virtual ? { maxHeight: VIEW_H } : undefined} onScroll={e => setScrollTop((e.target as HTMLDivElement).scrollTop)}
         data-pick-map={sel ? (typeof sel.map === 'string' ? sel.map : '') : undefined}>
         <table className="bma-table">
           <thead><tr>
+            {bulkOn ? <th className="as-bulk-col"><input type="checkbox" className="as-bulk-all" checked={allShown} disabled={!shownKeys.length}
+              ref={el => { if (el) el.indeterminate = someShown && !allShown; }} onChange={chooseShown} aria-label={`${bulk!.label} every row shown`} /></th> : null}
             {sel ? <th className="as-pick-col"><span className="as-visually-hidden">{typeof sel.label === 'string' && sel.label.trim() ? sel.label.trim() : 'Show on the map'}</span></th> : null}
             {columns.map(c => <th key={c.key} className={isNum(c) ? 'num' : ''} style={c.width ? { width: c.width } : undefined} aria-sort={sort?.key === c.key ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined}>
               <button type="button" className="as-sort" onClick={() => sortBy(c.key)}>{c.title ?? c.key}{sort?.key === c.key ? <span aria-hidden="true">{sort.dir === 1 ? ' ▲' : ' ▼'}</span> : null}</button></th>)}
@@ -236,11 +297,16 @@ export const DataTable = define<DataTableProps>('DataTable', ({ props, ctx }) =>
           <tbody>
             {virtual && first > 0 ? <tr aria-hidden="true"><td colSpan={span} style={{ height: first * ROW_H, padding: 0, border: 0 }} /></tr> : null}
             {window.map((r, i) => { const k = sel ? keyOf(r) : ''; const hue = k ? hueOf(k) : undefined; const name = lead(r) || k;
-              return <tr key={first + i} style={virtual ? { height: ROW_H } : undefined} data-picked={hue ? '' : undefined}>
+              const rk = bulkOn ? bulkKey(r) : '';
+              return <tr key={first + i} style={virtual ? { height: ROW_H } : undefined} data-picked={hue ? '' : undefined} data-selected={rk && chosen.includes(rk) ? '' : undefined}>
+                {bulkOn ? <td className="as-bulk-cell">{rk ? <input type="checkbox" className="as-bulk-box" checked={chosen.includes(rk)} onChange={() => chooseOne(rk)}
+                  aria-label={`${bulk!.label} ${lead(r) || rk}`} /> : null}</td> : null}
                 {sel ? <td className="as-pick-cell">{k ? <input type="checkbox" className="as-pick-box" checked={Boolean(hue)} onClick={onBoxClick} onChange={() => { const range = shift.current; shift.current = false; toggle(r, range); }} onKeyDown={onBoxKey}
                   aria-label={sel.map || frame ? `Show ${name} on the map` : `Pick ${name}`} /> : null}{hue ? <span className="as-pick-swatch" aria-hidden="true" style={{ background: hue }} /> : null}</td> : null}
                 {columns.map((c, j) => <td key={c.key} className={isNum(c) ? 'num' : long.has(c.key) ? 'as-long' : ''} title={Array.isArray(r[c.key]) && (r[c.key] as unknown[]).length > LIST_MAX ? (r[c.key] as unknown[]).map(fmt).join('; ') : undefined}>{j === 0 && focusable && sel && typeof r[sel.focus!] === 'string' && r[sel.focus!]
-                  ? <button type="button" className="as-geo-link" aria-label={`Go to ${name} on the map`} onClick={() => focusOn(r)}>{format(r[c.key], c.format)}</button> : cell(r[c.key], c.format)}</td>)}
+                  ? <button type="button" className="as-geo-link" aria-label={`Go to ${name} on the map`} onClick={() => focusOn(r)}>{format(r[c.key], c.format)}</button>
+                  : j === 0 && props.activateAction ? <button type="button" className="as-row-open" onClick={() => { void ctx.act(props.activateAction, r); }}>{cell(r[c.key], c.format)}</button>
+                  : cell(r[c.key], c.format)}</td>)}
                 {props.rowAction ? <td><button type="button" className="bma-btn" aria-label={rowName(r)} onClick={() => ctx.dispatch(props.rowAction, { row: r })}>{action}</button></td> : null}
                 {rowActions.length ? <td className="as-row-actions">{rowActions.map(a => { const pk = pickFromOf(a); const op = openOf(a); const bk = `${first + i}|${a.action}`;
                   return <button key={a.action} type="button" className="bma-btn" data-pick={pk ? '' : undefined} aria-busy={busy === bk || undefined} aria-label={name ? `${a.label.trim()} ${name}` : a.label.trim()}
@@ -261,7 +327,7 @@ export const DataTable = define<DataTableProps>('DataTable', ({ props, ctx }) =>
           </tbody>
         </table>
       </div>
-      {sel || pickActions ? <p className="as-visually-hidden" aria-live="polite">{say.text ? say.text + (say.seq % 2 ? '' : '\u200b') : ''}</p> : null}
+      {sel || pickActions || bulkOn ? <p className="as-visually-hidden" aria-live="polite">{say.text ? say.text + (say.seq % 2 ? '' : '\u200b') : ''}</p> : null}
     </div>
   );
 });
@@ -303,5 +369,7 @@ function format(v: unknown, f?: string): string {
     return f === 'date' ? localDay(d) : `${localDay(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
   if (f === 'percent' && typeof v === 'number') return (v * 100).toFixed(1) + '%';
+  // a number column reads grouped in thousands by the reader's locale, a decimal kept as text too (111,161.93)
+  if (f === 'number') return figure(v);
   return fmt(v);
 }

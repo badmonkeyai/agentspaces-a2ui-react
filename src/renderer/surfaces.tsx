@@ -193,8 +193,16 @@ export function Surfaces({ envelopes, onAction, onProblem, onFunctionCall, onFun
     const sync = () => setSurfaces([...processor.getSurfaces().values()]);
     const a = processor.onSurfaceCreated(sync);
     const b = processor.onSurfaceDeleted(sync);
+    // a fault while a surface runs (a function that fails on a press, a sequence that stops) is named in a problem too
+    const model = (processor as unknown as { model?: { onError?: { subscribe(fn: (e: unknown) => void): { unsubscribe(): void } } } }).model;
+    const c = model?.onError?.subscribe(e => {
+      const m = e as { code?: string; message?: string; surfaceId?: string };
+      // a message the processor refused reaches the error handler above already; this one names the faults of a running surface
+      if (typeof m.code === 'string' && m.code.startsWith('VALIDATION')) return;
+      onProblemRef.current?.(`${m.code ?? 'error'}: ${m.message ?? ''}${m.surfaceId ? ` (surface ${m.surfaceId})` : ''}`);
+    });
     return () => {
-      a.unsubscribe(); b.unsubscribe();
+      a.unsubscribe(); b.unsubscribe(); c?.unsubscribe();
       mounted.current = null;
       // disposing rejects the waiting calls and refuses every later one (DISPOSED) for good, so it waits a microtask:
       // StrictMode's setup runs again before then and keeps the processor; an unmount or a new processor does not

@@ -25,7 +25,7 @@ export interface VisualizeProps {
   id: string;
   component: "Visualize";
   rows: string;   // the table in the data model: a list of rows
-  mark?: "bar" | "column" | "line" | "area" | "scatter" | "table" | "heatmap";
+  mark?: "bar" | "column" | "line" | "area" | "scatter" | "table" | "heatmap" | "donut" | "sparkline";
   x: string;   // the column along the categories (or the x axis of a scatter)
   y?: string | Array<string>;   // the column of values, or a list of columns, one series each
   color?: string;   // a column whose values split the rows into series
@@ -48,6 +48,10 @@ export interface VisualizeProps {
   "@catalogId"?: string;
   "@accessibility"?: unknown;
   "@metadata"?: { extensions?: unknown };
+  stack?: boolean;   // stack the series of a column or bar chart (grouped side by side otherwise)
+  markAction?: unknown;   // what a press on a mark does, such as toggleFilter on its category; relative paths resolve against the mark ({x, y, series})
+  filterBy?: Array<string>;   // the page filters (/_page/filters/<field>) this view follows: rows whose field a filter does not admit are dimmed (a chart) or left out (a table, a board, a calendar, a figure)
+  export?: Array<"csv" | "png">;   // the formats the view's export menu offers, through the export client function
   [extra: string]: unknown;
 }
 
@@ -69,6 +73,10 @@ export interface DataTableProps {
   "@catalogId"?: string;
   "@accessibility"?: unknown;
   "@metadata"?: { extensions?: unknown };
+  activateAction?: unknown;   // what a press on a row (or Enter on it) does, such as setValue of its id; relative paths resolve against the row
+  filterBy?: Array<string>;   // the page filters (/_page/filters/<field>) this view follows: rows whose field a filter does not admit are dimmed (a chart) or left out (a table, a board, a calendar, a figure)
+  export?: Array<"csv" | "png">;   // the formats the view's export menu offers, through the export client function
+  bulk?: { key: string; label?: string; actions: Array<{ action: string; label: string }> };   // bulk selection: a leading checkbox per row that selects the row's key (its own column, beside select's), a checkbox in the header that selects every row the table shows (after its filter, across its pages), and, while any row is selected, a bar that says how many and offers each action as a button; a press dispatches the action once with {keys, submission}, the selected keys (at most 100) and an id for the press, then clears the selection; selected keys survive sort, filter, paging and scrolling, a key that leaves the rows leaves the selection, and past 100 the table says so in words in its polite live region
   [extra: string]: unknown;
 }
 
@@ -170,16 +178,23 @@ export interface NotificationProps {
   [extra: string]: unknown;
 }
 
-/** agentspaces-viz: A form from a schema fragment of the data catalog, submitted as an action. */
+/** agentspaces-viz: A form (v2): fields of eighteen input types in sections and columns, labels, help and rules from a data card's schema (schemaRef) or a catalog fragment, visibleWhen branching, inline validation, field errors beside their fields, file uploads stored as {root, name, mime, size}, submitted as an action. */
 export interface FormProps {
   id: string;
   component: "Form";
-  fragment: string;   // a type IRI
-  fields?: Array<string>;
-  submitAction: string;
+  fragment?: string;   // a type IRI of the data catalog, whose fields the data model carries under /fragments/<iri>/fields (the first form)
+  fields?: Array<string | { name: string; type?: "text" | "textarea" | "number" | "currency" | "email" | "url" | "select" | "multiselect" | "radio" | "checkbox" | "switch" | "date" | "datetime" | "time" | "slider" | "rating" | "file" | "geopoint"; label?: string; help?: string; required?: boolean; placeholder?: string; options?: Array<string | { value: string; label?: string }>; min?: number; max?: number; step?: number; pattern?: string; currency?: string; accept?: string; visibleWhen?: { field: string; eq?: unknown; in?: Array<unknown> } }>;   // the fields: names (read from the fragment or the schema), or full field specs
+  submitAction: string;   // the action a valid submit dispatches with {values}
   "@catalogId"?: string;
   "@accessibility"?: unknown;
   "@metadata"?: { extensions?: unknown };
+  schemaRef?: string;   // a data card's schema IRI: labels, help, options and rules come from the JSON Schema at /_schemas/<iri>
+  sections?: Array<{ title?: string; help?: string; columns?: 1 | 2 | 3; fields: Array<string | { name: string; type?: "text" | "textarea" | "number" | "currency" | "email" | "url" | "select" | "multiselect" | "radio" | "checkbox" | "switch" | "date" | "datetime" | "time" | "slider" | "rating" | "file" | "geopoint"; label?: string; help?: string; required?: boolean; placeholder?: string; options?: Array<string | { value: string; label?: string }>; min?: number; max?: number; step?: number; pattern?: string; currency?: string; accept?: string; visibleWhen?: { field: string; eq?: unknown; in?: Array<unknown> } }> }>;   // the fields in titled sections, each in one to three columns
+  submitLabel?: string;
+  cancelLabel?: string;
+  cancelAction?: string;
+  values?: string;   // where the values live; /form/<id> by default
+  errors?: string;   // where the field errors live ({field: message}), such as a provider's refusal; <values>/_errors by default. An error clears as the person edits its field
   [extra: string]: unknown;
 }
 
@@ -188,13 +203,17 @@ export interface StatProps {
   id: string;
   component: "Stat";
   label: string;
-  value: string;
+  value?: string;   // the figure, or a pointer to it; a figure over rows (rows, op, field) needs none
   unit?: string;
   delta?: string;
   status?: string;
   "@catalogId"?: string;
   "@accessibility"?: unknown;
   "@metadata"?: { extensions?: unknown };
+  rows?: string;   // a table the figure is computed from (instead of value), after the page filters it follows
+  op?: "count" | "sum" | "mean" | "min" | "max";
+  field?: string;   // the column op folds (count needs none)
+  filterBy?: Array<string>;   // the page filters (/_page/filters/<field>) this view follows: rows whose field a filter does not admit are dimmed (a chart) or left out (a table, a board, a calendar, a figure)
   [extra: string]: unknown;
 }
 
@@ -319,6 +338,100 @@ export interface SplitProps {
   persist?: string;   // the key a browser keeps this split's sizes under; empty keeps none
   stackBelow?: number;   // below this width in pixels the panes stack; 0 never
   panes: Array<{ id: string; child?: string; size: number; min?: number; collapsible?: boolean; label?: string }>;
+  "@catalogId"?: string;
+  "@accessibility"?: unknown;
+  "@metadata"?: { extensions?: unknown };
+  [extra: string]: unknown;
+}
+
+/** agentspaces-viz: A panel that slides over the surface from its side while the value at open is true; it takes the focus, keeps Tab inside, and closes (writing false) on Escape or its close button. */
+export interface DrawerProps {
+  id: string;
+  component: "Drawer";
+  title?: string | { "@path": string };
+  child: string;
+  open: string;   // where the open state lives (true while open): a page value such as /_page/drawer, or the surface's data
+  side?: "right" | "left";
+  width?: string;
+  "@catalogId"?: string;
+  "@accessibility"?: unknown;
+  "@metadata"?: { extensions?: unknown };
+  [extra: string]: unknown;
+}
+
+/** agentspaces-viz: The page's filters as chips: each value of each field toggles its filter (toggleFilter), the active ones pressed, with Clear. */
+export interface FilterBarProps {
+  id: string;
+  component: "FilterBar";
+  fields: Array<{ field: string; label?: string; options?: Array<string> }>;
+  rows?: string;   // a table whose values give a field's options when it lists none
+  title?: string;
+  "@catalogId"?: string;
+  "@accessibility"?: unknown;
+  "@metadata"?: { extensions?: unknown };
+  [extra: string]: unknown;
+}
+
+/** agentspaces-viz: A short status word with its tone (never colour alone). */
+export interface BadgeProps {
+  id: string;
+  component: "Badge";
+  text: string | { "@path": string };
+  tone?: "neutral" | "info" | "success" | "warning" | "danger";
+  "@catalogId"?: string;
+  "@accessibility"?: unknown;
+  "@metadata"?: { extensions?: unknown };
+  [extra: string]: unknown;
+}
+
+/** agentspaces-viz: Progress toward a total, as a bar and its words (role progressbar). */
+export interface ProgressBarProps {
+  id: string;
+  component: "ProgressBar";
+  label?: string;
+  value: number | string;
+  max?: number;
+  tone?: "neutral" | "info" | "success" | "warning" | "danger";
+  "@catalogId"?: string;
+  "@accessibility"?: unknown;
+  "@metadata"?: { extensions?: unknown };
+  [extra: string]: unknown;
+}
+
+/** agentspaces-viz: Where the page is: a trail of pages, each a link that opens its page (openPage), the last the current one. */
+export interface BreadcrumbProps {
+  id: string;
+  component: "Breadcrumb";
+  items: Array<{ label: string; page?: string }>;
+  "@catalogId"?: string;
+  "@accessibility"?: unknown;
+  "@metadata"?: { extensions?: unknown };
+  [extra: string]: unknown;
+}
+
+/** agentspaces-viz: What an empty view says and the one thing to do next. */
+export interface EmptyStateProps {
+  id: string;
+  component: "EmptyState";
+  title: string;
+  text?: string | { "@path": string };
+  actionLabel?: string;
+  action?: unknown;   // an A2UI 1.0 action: an event for the agent, or a functionCall (a client function such as toggleFilter or sequence); relative @path bindings in it resolve against the item it acts on
+  "@catalogId"?: string;
+  "@accessibility"?: unknown;
+  "@metadata"?: { extensions?: unknown };
+  [extra: string]: unknown;
+}
+
+/** agentspaces-viz: Two texts or two JSON documents compared line by line, unified or side by side, the changes marked by sign and word as well as colour. */
+export interface DiffViewerProps {
+  id: string;
+  component: "DiffViewer";
+  before: string | { "@path": string };
+  after: string | { "@path": string };
+  format?: "text" | "json";
+  mode?: "unified" | "split";
+  title?: string;
   "@catalogId"?: string;
   "@accessibility"?: unknown;
   "@metadata"?: { extensions?: unknown };
@@ -602,10 +715,89 @@ export interface TableBlockProps {
   [extra: string]: unknown;
 }
 
+/** agentspaces-work: Steps of fields with a validation gate per step, visibleWhen branching, Back, Next and Submit, a progress meter, and an optional draft kept in the browser and cleared on submit (the tabs pattern). */
+export interface StepperProps {
+  id: string;
+  component: "Stepper";
+  title?: string;
+  steps: Array<{ id: string; title: string; help?: string; fields?: Array<{ name: string; type?: "text" | "textarea" | "number" | "currency" | "email" | "url" | "select" | "multiselect" | "radio" | "checkbox" | "switch" | "date" | "datetime" | "time" | "slider" | "rating" | "file" | "geopoint"; label?: string; help?: string; required?: boolean; placeholder?: string; options?: Array<string | { value: string; label?: string }>; min?: number; max?: number; step?: number; pattern?: string; currency?: string; accept?: string; visibleWhen?: { field: string; eq?: unknown; in?: Array<unknown> } }>; child?: string; visibleWhen?: { field: string; eq?: unknown; in?: Array<unknown> } }>;
+  values?: string;   // where the values live; /form/<id> by default
+  submitAction: string;
+  submitLabel?: string;
+  draft?: boolean;   // keep a draft in the browser until submit
+  "@catalogId"?: string;
+  "@accessibility"?: unknown;
+  "@metadata"?: { extensions?: unknown };
+  [extra: string]: unknown;
+}
+
+/** agentspaces-work: Cards in lanes by a field's value, with work-in-progress limits, card metadata, a keyboard and menu move (Move to lane) and pointer drag; a move runs moveAction with {id, fromLane, toLane, position, rev} (the listbox pattern). */
+export interface BoardProps {
+  id: string;
+  component: "Board";
+  rows: string;
+  laneField: string;
+  lanes: Array<{ value: string; label?: string; wip?: number }>;
+  idField?: string;
+  titleField?: string;
+  subtitleField?: string;
+  badgeFields?: Array<string>;
+  assigneeField?: string;
+  revField?: string;
+  moveAction?: unknown;   // an A2UI 1.0 action: an event for the agent, or a functionCall (a client function such as toggleFilter or sequence); relative @path bindings in it resolve against the item it acts on
+  cardAction?: unknown;   // an A2UI 1.0 action: an event for the agent, or a functionCall (a client function such as toggleFilter or sequence); relative @path bindings in it resolve against the item it acts on
+  filterBy?: Array<string>;   // the page filters (/_page/filters/<field>) this view follows: rows whose field a filter does not admit are dimmed (a chart) or left out (a table, a board, a calendar, a figure)
+  title?: string;
+  "@catalogId"?: string;
+  "@accessibility"?: unknown;
+  "@metadata"?: { extensions?: unknown };
+  [extra: string]: unknown;
+}
+
+/** agentspaces-work: Dated rows in month, week, day and agenda views, coloured by category from the look, with keyboard date navigation, slot and event selection, and rescheduling by drag or menu. Times are stored in UTC and shown in the viewer's zone; a date field carries no zone (the grid pattern). */
+export interface CalendarProps {
+  id: string;
+  component: "Calendar";
+  rows: string;
+  startField: string;
+  endField?: string;
+  titleField: string;
+  categoryField?: string;
+  idField?: string;
+  revField?: string;
+  view?: "month" | "week" | "day" | "agenda";
+  date?: string;   // the day it opens on (YYYY-MM-DD); today by default
+  eventAction?: unknown;   // an A2UI 1.0 action: an event for the agent, or a functionCall (a client function such as toggleFilter or sequence); relative @path bindings in it resolve against the item it acts on
+  slotAction?: unknown;   // an A2UI 1.0 action: an event for the agent, or a functionCall (a client function such as toggleFilter or sequence); relative @path bindings in it resolve against the item it acts on
+  moveAction?: unknown;   // an A2UI 1.0 action: an event for the agent, or a functionCall (a client function such as toggleFilter or sequence); relative @path bindings in it resolve against the item it acts on
+  filterBy?: Array<string>;   // the page filters (/_page/filters/<field>) this view follows: rows whose field a filter does not admit are dimmed (a chart) or left out (a table, a board, a calendar, a figure)
+  title?: string;
+  "@catalogId"?: string;
+  "@accessibility"?: unknown;
+  "@metadata"?: { extensions?: unknown };
+  [extra: string]: unknown;
+}
+
+/** agentspaces-work: Notes in CommonMark with a toolbar (headings, emphasis, code, lists, checklists, links, quotes), a preview and counts. It stores sanitized CommonMark text, never HTML. */
+export interface RichEditorProps {
+  id: string;
+  component: "RichEditor";
+  value: string;   // where the text lives
+  label: string;
+  placeholder?: string;
+  maxLength?: number;
+  rows?: number;
+  "@catalogId"?: string;
+  "@accessibility"?: unknown;
+  "@metadata"?: { extensions?: unknown };
+  [extra: string]: unknown;
+}
+
 /** What each open catalog requires of each component, by catalog id then name. */
 export const OPEN_REQUIRED: Record<string, Record<string, readonly string[]>> = {
-  "agentspaces-viz": { Chart: ["kind","series"], Visualize: ["rows","x"], DataTable: ["columns","rows"], Map: ["layers"], Graph: ["nodes","edges"], GraphView: [], Timeline: ["events"], Report: ["title","sections"], Notification: ["items","ackAction"], Form: ["fragment","submitAction"], Stat: ["label","value"], Window: ["title","child"], Conversation: ["lines","key"], Notice: ["title"], Toolbar: ["actions"], KeyValue: [], Prose: ["text"], TitleBar: ["title"], Menu: ["items"], Split: ["panes"] },
+  "agentspaces-viz": { Chart: ["kind","series"], Visualize: ["rows","x"], DataTable: ["columns","rows"], Map: ["layers"], Graph: ["nodes","edges"], GraphView: [], Timeline: ["events"], Report: ["title","sections"], Notification: ["items","ackAction"], Form: ["submitAction"], Stat: ["label"], Window: ["title","child"], Conversation: ["lines","key"], Notice: ["title"], Toolbar: ["actions"], KeyValue: [], Prose: ["text"], TitleBar: ["title"], Menu: ["items"], Split: ["panes"], Drawer: ["child","open"], FilterBar: ["fields"], Badge: ["text"], ProgressBar: ["value"], Breadcrumb: ["items"], EmptyState: ["title"], DiffViewer: ["before","after"] },
   "agentspaces-widgets": { ChatInput: [], FileShare: [], ApprovalCard: [], TimelineStrip: [], Chat: [], FileTree: [], FilePreview: [], ConversationList: [] },
   "agentspaces-geo": { GeoMap: ["layers"], FeatureCard: ["map"], FeatureSearch: ["map"], Watchbox: ["path"], LayerMenu: ["map"] },
   "agentspaces-blocks": { CodeBlock: [], Diagram: [], DependencyGraph: [], ChartBlock: [], TableBlock: [] },
+  "agentspaces-work": { Stepper: ["steps","submitAction"], Board: ["rows","laneField","lanes"], Calendar: ["rows","startField","titleField"], RichEditor: ["value","label"] },
 };

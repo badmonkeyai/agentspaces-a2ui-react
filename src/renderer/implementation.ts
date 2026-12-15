@@ -29,6 +29,12 @@ export interface Ctx {
   /** Dispatches a named action with its context; the host posts it back as a SurfaceAction. */
   dispatch(name: string | undefined, context?: Record<string, unknown>): void;
   /**
+   * Runs an A2UI 1.0 action a component declares (an event for the agent, or a functionCall such as toggleFilter or
+   * sequence), as a person's press. A relative binding in it ({"@path": "x"}, no leading slash) reads from the item it
+   * acts on (a row, a chart's mark, a board's move); an absolute one reads the data model when it runs.
+   */
+  act(action: unknown, scope?: Record<string, unknown>): Promise<void>;
+  /**
    * Calls one of the drawing agent's functions (A2UI 1.0's callAgentFunction) with literal arguments and resolves with
    * its answer; rejects with the agent's error, when no answer comes in time, or when the page sends no calls.
    */
@@ -162,6 +168,16 @@ function ctxOf(context: ComponentContext, buildChild: (id: string, basePath?: st
       return () => s.unsubscribe();
     },
     dispatch: (name, extra) => { if (name) void context.dispatchAction({ event: { name, context: extra ?? {} } }); },
+    act: async (action, scope) => {
+      if (!action || typeof action !== 'object' || Array.isArray(action)) return;
+      const bound = bindScope(action, scope ?? {}) as Record<string, unknown>;
+      const dc = context.dataContext as unknown as { resolveAction(a: unknown, o: { userActivation: boolean }): unknown };
+      let resolved = dc.resolveAction(bound, { userActivation: true });
+      if (resolved && typeof (resolved as Promise<unknown>).then === 'function') resolved = await resolved;
+      // a functionCall ran as it resolved; an event goes to the agent
+      if ('functionCall' in bound || resolved === undefined || resolved === null) return;
+      await context.dispatchAction(resolved as never);
+    },
     call: (fn, args) => {
       const caller = agentFunctions.get(surfaceOf());
       return caller ? caller(fn, args) : Promise.reject(new Error('this page sends no agent function calls'));
@@ -190,6 +206,23 @@ function ctxOf(context: ComponentContext, buildChild: (id: string, basePath?: st
     accessibilityRef: refs.accessibilityRef,
     validationErrorsRef: refs.validationErrorsRef,
   };
+}
+
+/**
+ * An action with its relative bindings read from an item: {"@path": "x"} (no leading slash) becomes the item's value at
+ * x (a / separated path into it); an absolute binding stays for the action to read when it runs.
+ */
+export function bindScope(value: unknown, scope: Record<string, unknown>, depth = 0): unknown {
+  if (depth > 12 || value === null || typeof value !== 'object') return value;
+  if (Array.isArray(value)) return value.map(v => bindScope(v, scope, depth + 1));
+  const rec = value as Record<string, unknown>;
+  const keys = Object.keys(rec);
+  if (keys.length === 1 && typeof rec['@path'] === 'string' && !(rec['@path'] as string).startsWith('/')) {
+    let v: unknown = scope;
+    for (const k of (rec['@path'] as string).split('/').filter(Boolean)) v = v !== null && typeof v === 'object' ? (v as Record<string, unknown>)[k] : undefined;
+    return v === undefined ? null : v;
+  }
+  return Object.fromEntries(keys.map(k => [k, bindScope(rec[k], scope, depth + 1)]));
 }
 
 /** The props a component receives: its catalog properties as the agent wrote them, and the context. */

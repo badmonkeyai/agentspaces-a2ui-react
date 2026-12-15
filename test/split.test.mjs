@@ -211,3 +211,24 @@ test('the surface sent again leaves the split element, its width and its stacked
   assert.equal(container.querySelectorAll('[role="treeitem"]').length, 2, 'the moved path drew');
   await unmount();
 });
+
+test('a pane whose content overflows it is a named group in the tab order; one that fits is not (axe scrollable-region-focusable)', async () => {
+  localStorage.clear();
+  const { container, unmount } = await draw(surface(''));
+  const { el } = parts(container);
+  const panesOf = () => [...el.shadowRoot.querySelectorAll('.pane')];
+  // happy-dom lays nothing out: the first pane is made to scroll, the others fit
+  const [first] = panesOf();
+  Object.defineProperty(first, 'scrollHeight', { configurable: true, get: () => 900 });
+  Object.defineProperty(first, 'clientHeight', { configurable: true, get: () => 300 });
+  el.reach();
+  assert.equal(first.getAttribute('tabindex'), '0');
+  assert.equal(first.getAttribute('role'), 'group', 'a group, not a landmark: two splits may name panes alike');
+  assert.equal(first.getAttribute('aria-label'), 'Files');
+  assert.ok(panesOf().slice(1).every(p => !p.hasAttribute('tabindex') && !p.hasAttribute('role')), 'a pane that fits stays out of the tab order');
+  Object.defineProperty(first, 'scrollHeight', { configurable: true, get: () => 300 });
+  el.reach();
+  assert.equal(first.hasAttribute('tabindex'), false, 'its content fits again');
+  assert.equal(first.hasAttribute('role'), false);
+  await unmount();
+});

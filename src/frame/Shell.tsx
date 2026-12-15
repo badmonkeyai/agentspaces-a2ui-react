@@ -11,6 +11,12 @@
 // The pages the navigation names are drawn in place and stay mounted, so a page a person left keeps its stream. A page
 // a layout composes (a grid's area, a master or a detail) is drawn by that layout only. Any other surface is drawn when
 // a client function opens it (openPage, openOverlay), and stays mounted from then on.
+//
+// An app-level grid or master-detail under navigation is the layout of every page that has no layout of its own. It is
+// drawn once, below the current page, whenever that page has none of its own, so its surfaces are mounted once and keep
+// their streams as a person moves between pages. A page it composes draws inside it and nowhere else (the page's panel
+// stays, empty, for its tab); a page it does not compose draws its own surface first, above the layout, so no page loses
+// what it shows. A page with its own layout draws that layout alone.
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { Icon } from './icons';
 import { GridLayout, type GridLayoutSpec } from './GridLayout';
@@ -32,7 +38,7 @@ export interface ShellProps {
   surfaces: readonly string[];
   render(surfaceId: string): ReactNode;
   shell?: ShellSpec;
-  /** An app-level grid or master-detail, drawn when there is no navigation. */
+  /** An app-level grid or master-detail: the page without navigation, and under navigation every page that has no layout of its own. */
   layout?: PageLayout;
   /** Each page's own layout, by page id. */
   pageLayouts?: Readonly<Record<string, PageLayout>>;
@@ -59,7 +65,8 @@ export function Shell({ surfaces, render, shell, layout, pageLayouts }: ShellPro
   const layouts = pageLayouts ?? {};
   const nav = shell?.nav && SHELL_NAV_KINDS.includes(shell.nav.kind) && Array.isArray(shell.nav.pages) && shell.nav.pages.length ? shell.nav : undefined;
   const pages = nav?.pages ?? [];
-  const composed = useMemo(() => new Set([...Object.values(layouts).flatMap(composedBy), ...(nav ? [] : composedBy(layout))]), [layouts, layout, nav]);
+  const appLayout = isPageLayout(layout) ? layout : undefined;
+  const composed = useMemo(() => new Set([...Object.values(layouts).flatMap(composedBy), ...composedBy(appLayout)]), [layouts, appLayout]);
   const known = (p: string) => pages.some(x => x.page === p) || Boolean(layouts[p]) || surfaces.includes(p);
   const fromFragment = () => { const p = readFragment().get('page') ?? ''; return known(p) ? p : pages[0]?.page ?? ''; };
   const [current, setCurrent] = useState(fromFragment);
@@ -110,6 +117,9 @@ export function Shell({ surfaces, render, shell, layout, pageLayouts }: ShellPro
     else if (e.key === 'End') { e.preventDefault(); go(pages[pages.length - 1].page, true); }
   };
   const draw = (page: string) => (layouts[page] ? <PageLayoutView layout={layouts[page]} render={render} /> : render(page));
+  // under navigation: a page the app layout composes draws inside it, below its panel
+  const inApp = new Set(composedBy(appLayout));
+  const drawPage = (page: string) => (layouts[page] || !inApp.has(page) ? draw(page) : null);
   const top = overlays[overlays.length - 1];
   const overlayLayer = <Overlays opened={opened} top={top} shown={overlays} render={render} onClose={() => setOverlays(o => o.slice(0, -1))} />;
 
@@ -120,7 +130,7 @@ export function Shell({ surfaces, render, shell, layout, pageLayouts }: ShellPro
       <div className="as-shell-host">
         <div className="as-shell as-shell-plain">
           <div className="as-shell-content" inert={top ? true : undefined}>
-            {isPageLayout(layout) ? <PageLayoutView layout={layout} render={render} /> : null}
+            {appLayout ? <PageLayoutView layout={appLayout} render={render} /> : null}
             {loose.map(s => <div key={s} className="as-page-stacked" data-page={s}>{draw(s)}</div>)}
           </div>
           {overlayLayer}
@@ -133,9 +143,13 @@ export function Shell({ surfaces, render, shell, layout, pageLayouts }: ShellPro
   const panel = (p: ShellNavPage) => (
     <section key={p.page} id={'as-page-' + p.page} className="as-page" role={tabs ? 'tabpanel' : undefined} aria-label={p.title ?? p.page}
       hidden={p.page !== current} data-page={p.page}>
-      {draw(p.page)}
+      {drawPage(p.page)}
     </section>
   );
+  // the app layout, once, shown under the current page when that page has no layout of its own (and mounted only when some page has none)
+  const usesApp = (page: string) => Boolean(appLayout) && !layouts[page];
+  const appShown = Boolean(current) && usesApp(current);
+  const appUsed = [...pages.map(p => p.page), ...extra].some(usesApp);
   const menu = tabs ? (
     <div role="tablist" className="as-tabs as-shell-nav" aria-label="Pages">
       {pages.map((p, i) => (
@@ -165,7 +179,8 @@ export function Shell({ surfaces, render, shell, layout, pageLayouts }: ShellPro
         {menu}
         <div className="as-shell-content" inert={top ? true : undefined}>
           {pages.map(panel)}
-          {extra.map(p => <section key={p} className="as-page" aria-label={p} hidden={p !== current} data-page={p}>{draw(p)}</section>)}
+          {extra.map(p => <section key={p} className="as-page" aria-label={p} hidden={p !== current} data-page={p}>{drawPage(p)}</section>)}
+          {appLayout && appUsed ? <div className="as-page as-page-app" data-app-layout="" hidden={!appShown}><PageLayoutView layout={appLayout} render={render} /></div> : null}
         </div>
         {overlayLayer}
       </div>
@@ -218,7 +233,7 @@ function Overlays({ opened, shown, top, render, onClose }: { opened: OverlaySpec
             aria-label={spec.title || o.surface} hidden={!open} inert={open && spec.surface !== topId ? true : undefined} style={style} data-page={o.surface}
             onKeyDown={e => onKey(e, o.surface)}>
             <div className="as-overlay-bar">
-              <span className="as-overlay-title">{spec.title || o.surface}</span>
+              <h2 className="as-overlay-title">{spec.title || o.surface}</h2>
               <button type="button" className="bma-btn as-overlay-close" onClick={onClose}>Close</button>
             </div>
             <div className="as-overlay-body">{render(o.surface)}</div>

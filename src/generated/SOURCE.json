@@ -2,7 +2,7 @@
   "inputs": {
     "agentspaces-viz": {
       "path": "agentspaces-a2ui/src/main/resources/catalogs/agentspaces-viz/catalog.json",
-      "sha256": "9e428d997e3d7b816a9eb332e1f36da2272e1a421dcf9d0e7de928e7cecfa978"
+      "sha256": "982186cda849b366730688ec4f4493ef6273362d72e8cbeec38865fb88332e50"
     },
     "agentspaces-widgets": {
       "path": "agentspaces-a2ui/src/main/resources/catalogs/agentspaces-widgets/catalog.json",
@@ -16,9 +16,13 @@
       "path": "agentspaces-a2ui/src/main/resources/catalogs/agentspaces-blocks/catalog.json",
       "sha256": "86a047345a22af309d0843cfad4f880395a5386835692c7f65122ee8be44b355"
     },
+    "agentspaces-work": {
+      "path": "agentspaces-a2ui/src/main/resources/catalogs/agentspaces-work/catalog.json",
+      "sha256": "23bb44f71a7c14389b82f37ff1dcaca74d9e825c5e6c196f6d4058be6e8a3f7f"
+    },
     "goldens": {
       "path": "agentspaces-a2ui/src/test/resources/golden/surfaces.json",
-      "sha256": "edfbec2aefda88aae3622a64d054d53488e48d99433127a4aa9b2194d63aea4e"
+      "sha256": "3b426fb67089b0daf08fb155c9ae555b06840abf7dcad370c583f7d5a11f089c"
     },
     "geoGoldens": {
       "path": "agentspaces-a2ui-geo/src/test/resources/golden/surfaces.json",
@@ -26,14 +30,15 @@
     },
     "look": {
       "path": "agentspaces-a2ui/src/main/resources/catalogs/look-and-feel.schema.json",
-      "sha256": "43e8f17fa897ace0e3c43caf52144db33b8ee5b9d00a292fc3ea8bc4fcb44fb3"
+      "sha256": "91dac862b4939af089b405da9545efe9d328f54bf947ea4fc36a03a60bcb1f37"
     }
   },
   "outputs": {
-    "catalogs.ts": "0492102a03d71b20368afe74132b05b8832c152ba7ae358898608e9df20f99df",
-    "props.ts": "bd6f23c153f466fcd4f4143fdd860da0e5cec331d9cec128bba045831f5cea01",
-    "registry.ts": "9804cd296e8deffd60498f6f05d32980271b52a837b9e10162101aaad1d64122",
-    "goldens.ts": "13e890d122798e0d1440c557147ddd26892890f39ff713e2010d53398cd0f611",
-    "look.ts": "a91b3fca54be4305f6ce37e90faaddc5aee2e78b1fcb17213628f0a6bacbe1d3"
+    "catalogs.ts": "9998e5318ceab049f6d8fd0fabf0acc7764fa62a6eb7f34b609a774631086680",
+    "props.ts": "12de63c914cde176ffb3b29517121c151ddd05acb7a11699a1466ccd44cb3c82",
+    "registry.ts": "483cc43e2ae2076a0c89ceedf4edfb18f1f43aec452e3e03c6486de0d4d89e90",
+    "work-registry.ts": "9304836bd9629c131f69a45b2824a6a01671808612e824c28d54dd507e116aea",
+    "goldens.ts": "06ea2dc48f6650861cc1e64e44122ceba44dd4f76ea4a19a70750be5d0eaa926",
+    "look.ts": "6913728d6d64ee0b754a5e3722b127c36c23658b5f61e73b0c83f5ad20afce16"
   }
 }

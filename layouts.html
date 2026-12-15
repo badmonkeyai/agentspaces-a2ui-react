@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The composable shell: @agentspaces/a2ui-react</title>
+  <link rel="stylesheet" href="a2ui-react.css">
+  <!-- the page is the shell's host: it gives the shell the window's height, and the shell fills its container -->
+  <style>html, body, #layouts, #layouts > .bma-look, .as-layouts-page { height: 100%; margin: 0; } .as-layouts-page { display: flex; flex-direction: column; } .as-layouts-title { margin: 0; padding: 8px 16px; font-size: 16px; line-height: 24px; flex: none; }</style>
+</head>
+<body>
+  <div id="layouts"></div>
+  <script type="module" src="layouts.js"></script>
+</body>
+</html>

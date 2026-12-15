@@ -8,7 +8,8 @@
 // first `csvRows` rows, PNG and JPEG as an image, PDF in a frame sandboxed with no permission, and HTML and SVG as their
 // text, so the preview never runs a file's code. Above `maxBytes` (2 MiB unless the design says less, 16 MiB at most)
 // it says the file is too large to preview and offers Download. The bytes come from the page's file source (the feed's
-// file route, which serves them with the record's type and nosniff).
+// file route, which serves them with the record's type and nosniff). An image that fails to load is replaced by a
+// status line that names it and points to Download.
 import { useEffect, useState } from 'react';
 import { define, useData, type Ctx } from '../../renderer/implementation';
 import type { FilePreviewProps } from '../../generated/props';
@@ -37,6 +38,9 @@ export function previewKind(mediaType: unknown, kinds: readonly string[] = KINDS
 function Body({ file, kind, ctx, csvRows }: { file: FileRow; kind: ReturnType<typeof previewKind>; ctx: Ctx; csvRows: number }) {
   const [text, setText] = useState<string | undefined>(undefined);
   const [failed, setFailed] = useState('');
+  // an image the browser cannot load (gone, refused, not an image after all) says so in words, not as a broken icon
+  const [broken, setBroken] = useState(false);
+  useEffect(() => { setBroken(false); }, [file.id, file.root]);
   const textual = kind === 'text' || kind === 'markdown' || kind === 'csv' || kind === 'source';
   useEffect(() => {
     if (!textual) return;
@@ -48,7 +52,10 @@ function Body({ file, kind, ctx, csvRows }: { file: FileRow; kind: ReturnType<ty
   if (kind === 'image' || kind === 'pdf') {
     const url = ctx.fileUrl(file, true);
     if (!url) return <p className="bma-empty">Preview unavailable: this page reads no file.</p>;
-    return kind === 'image' ? <img className="as-preview-image" src={url} alt={String(file.name ?? 'image')} />
+    if (kind === 'image' && broken) {
+      return <p className="bma-empty as-preview-broken" role="status">The image {String(file.name ?? '')} did not load; download it to open it.</p>;
+    }
+    return kind === 'image' ? <img className="as-preview-image" src={url} alt={String(file.name ?? 'image')} onError={() => setBroken(true)} />
       : <iframe className="as-preview-pdf" sandbox="" src={url} title={String(file.name ?? 'PDF')} />;
   }
   if (kind === 'none') return <p className="bma-empty">No preview for {bare(file.mediaType) || 'this type'}; download it to open it.</p>;

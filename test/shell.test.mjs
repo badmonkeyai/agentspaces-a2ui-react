@@ -147,11 +147,46 @@ test('options without a shell, a page layout or a grid draw as before: v1 and v2
   await grid.unmount();
 });
 
+test('under navigation the app-level layout is the layout of every page without one of its own, drawn once', async () => {
+  history.replaceState(null, '', '#page=intake');
+  ui.resetPageState();
+  // intake and settings have no layout of their own; cases has one; the app grid composes kpis and byPeril
+  const appGrid = { kind: 'grid', areas: [{ surface: 'kpis', colSpan: 12 }, { surface: 'byPeril', colSpan: 6 }] };
+  const pages = [{ page: 'intake', title: 'Intake' }, { page: 'cases', title: 'Cases' }, { page: 'settings', title: 'Settings' }, { page: 'kpis', title: 'KPIs' }];
+  const { container, unmount } = await mount(React.createElement(ui.Pages, { surfaces: ['intake', 'cases', 'settings', 'caseList', 'caseDossier', 'kpis', 'byPeril'], render,
+    shell: { nav: { kind: 'tabs', pages } }, layout: appGrid, pageLayouts: { cases: pageLayouts.cases } }));
+  const app = () => container.querySelector('[data-app-layout]');
+  const shown = () => [...container.querySelectorAll('.as-shell-content > :not([hidden]) [data-surface]')].map(s => s.dataset.surface);
+  assert.ok(app().querySelector('.as-grid'), 'the app grid draws under the shell');
+  assert.deepEqual(shown(), ['intake', 'kpis', 'byPeril'], 'a page without its own layout: its surface, then the app layout below it');
+  assert.equal(container.querySelectorAll('[data-surface="kpis"]').length, 1, 'the app layout is mounted once, not once a page');
+  const tabs = [...container.querySelectorAll('[role="tab"]')];
+  await click(tabs[1]);
+  assert.equal(app().hidden, true, 'a page with its own layout draws that layout alone');
+  assert.deepEqual(shown(), ['caseList', 'caseDossier'], 'the master-detail alone');
+  await click(tabs[2]);
+  assert.equal(app().hidden, false);
+  assert.deepEqual(shown(), ['settings', 'kpis', 'byPeril'], 'every page without a layout gets the app layout');
+  // a page the app layout composes draws inside it and nowhere else; its tab panel stays, empty
+  await click(tabs[3]);
+  assert.deepEqual(shown(), ['kpis', 'byPeril']);
+  assert.equal(container.querySelector('#as-page-kpis').children.length, 0, 'the panel of a composed page is empty');
+  assert.equal(container.querySelectorAll('[data-surface="kpis"]').length, 1, 'still drawn once');
+  await unmount();
+  // every page with a layout of its own: the app layout is not mounted at all
+  history.replaceState(null, '', '#');
+  const own = await mount(React.createElement(ui.Pages, { surfaces: ['cases', 'caseList', 'caseDossier', 'kpis', 'byPeril'], render,
+    shell: { nav: { kind: 'rail', pages: [{ page: 'cases' }] } }, layout: appGrid, pageLayouts: { cases: pageLayouts.cases } }));
+  assert.equal(own.container.querySelector('[data-app-layout]'), null);
+  assert.equal(own.container.querySelector('[data-surface="kpis"]'), null);
+  await own.unmount();
+});
+
 test('the layouts fill their container: no position: fixed and no viewport height in the shell, geo or workspace rules', async () => {
   const { readFileSync } = await import('node:fs');
   const css = readFileSync(new URL('../src/a2ui-react.css', import.meta.url), 'utf8');
   const rule = sel => (css.match(new RegExp('(^|\\n)' + sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\{([^}]*)\\}')) ?? [])[2] ?? '';
-  for (const sel of ['.as-geo-layout', '.as-workspace', '.as-shell', '.as-shell-host', '.as-md', '.as-grid']) {
+  for (const sel of ['.as-geo-layout', '.as-workspace', '.as-shell', '.as-shell-host', '.as-md', '.as-grid', '.as-conversation', '.as-conversation-area']) {
     const body = rule(sel);
     assert.ok(body, sel + ' has a rule');
     assert.doesNotMatch(body, /position:\s*fixed|100vh|100dvh/, sel);
@@ -159,6 +194,12 @@ test('the layouts fill their container: no position: fixed and no viewport heigh
   assert.match(rule('.as-geo-layout'), /height: 100%/);
   assert.match(rule('.as-workspace'), /container: as-workspace/);
   assert.match(css, /@container as-workspace \(max-width: 900px\)/, 'the workspace narrows by its own width');
+  // the conversation layout: its sticky area and its narrow rules follow its container, not the window
+  assert.match(rule('.as-conversation'), /container: as-conversation \/ inline-size/);
+  assert.match(rule('.as-conversation-area'), /max-height: calc\(100cqh - var\(--as-bar-h\)\)/);
+  assert.match(css, /@container as-conversation \(max-width: 900px\)/);
+  assert.match(css, /@container as-conversation \(max-width: 760px\)/);
+  assert.doesNotMatch(css, /@media \(max-width: (900|760)px\)/, 'no viewport rule left for the conversation layout');
   assert.match(css, /@container as-shell \(max-width: 767px\)/, 'a rail becomes a bottom bar by the shell\'s width');
   assert.match(css, /@container as-grid \(max-width: 1023px\)/);
   assert.match(css, /@container as-grid \(max-width: 639px\)/);

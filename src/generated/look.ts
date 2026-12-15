@@ -4,7 +4,7 @@ export const LOOK_SCHEMA = {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://badmonkey.ai/agentspaces/a2ui/v1/look-and-feel.schema.json",
   "title": "Look and feel",
-  "description": "The tokens a published application draws with: colours, type, spacing, density, radius, shadow; light and dark modes, each selected for its surface; a texture for the colour-blind and print case. Tokens only: no URL, no markup, no stylesheet.",
+  "description": "The tokens a published application draws with: colours, type, spacing, density, radius, shadow, finish; light and dark modes, each selected for its surface; a texture for the colour-blind and print case. Tokens only: no URL, no markup, no stylesheet.",
   "type": "object",
   "required": [
     "schemaVersion",
@@ -221,6 +221,13 @@ export const LOOK_SCHEMA = {
             "soft",
             "strong"
           ]
+        },
+        "finish": {
+          "enum": [
+            "flat",
+            "gradient"
+          ],
+          "description": "how controls, bars and headers are filled: flat colour, or a subtle top-lit gradient over the same colours (a Metal-style look); flat when absent"
         }
       }
     }
@@ -232,5 +239,6 @@ export interface ModeTokens {
   space?: { unit?: number; density?: 'comfortable' | 'compact' };
   radius?: number;
   shadow?: 'none' | 'soft' | 'strong';
+  finish?: 'flat' | 'gradient';
 }
 export interface LookAndFeel { schemaVersion: 1; id: string; name?: string; tokens: ModeTokens; dark?: ModeTokens; texture?: { fill?: 'diagonal' | 'dots' | 'none' }; validated?: { at?: string; by?: string; ok?: boolean }; version?: number; state?: string }

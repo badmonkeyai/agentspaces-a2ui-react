@@ -52,6 +52,10 @@ function fontStack(family: string | undefined, fallback: string, generic: string
 }
 
 /** True when a hex colour is dark (relative luminance under a half): a dark surface takes deeper overlay shadows. */
+export function isDarkSurface(hex: string): boolean {
+  return isDark(hex);
+}
+
 function isDark(hex: string): boolean {
   const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
   if (!m) return false;
@@ -62,6 +66,29 @@ function isDark(hex: string): boolean {
 /** A colour mixed toward transparent: a soft tint for a selected row, a status pill or a pressed button. */
 function soft(hex: string, percent: number): string {
   return `color-mix(in srgb, ${hex} ${percent}%, transparent)`;
+}
+
+/**
+ * The top-lit sheens of a mode whose finish is 'gradient' (a Metal-style look): white over a control's fill at the top,
+ * fading to a touch of shade at its foot; on the accent a lighter sheen, so the accent's ink keeps 4.5:1 from top to
+ * foot; a bar's top is its own colour mixed toward white. The fractions are the ones test/themes.test.mjs checks the
+ * built-in looks' contrast at.
+ */
+export const SHEEN = {
+  light: { controlTop: 0.72, controlMid: 0.12, controlFoot: 0.04, accentTop: 0.1, accentFoot: 0.1, barTop: 0.45 },
+  dark: { controlTop: 0.07, controlMid: 0, controlFoot: 0.18, accentTop: 0.12, accentFoot: 0.1, barTop: 0.06 },
+} as const;
+
+/** The three sheens of a mode as CSS images: none unless its finish is 'gradient'. */
+export function sheens(t: ModeTokens): { control: string; accent: string; bar: string } {
+  if (t.finish !== 'gradient') return { control: 'none', accent: 'none', bar: 'none' };
+  const k = isDark(t.color.surface) ? SHEEN.dark : SHEEN.light;
+  const bar = t.color.bar ?? t.color.surface;
+  return {
+    control: `linear-gradient(180deg, rgba(255, 255, 255, ${k.controlTop}) 0%, rgba(255, 255, 255, ${k.controlMid}) 55%, rgba(0, 0, 0, ${k.controlFoot}) 100%)`,
+    accent: `linear-gradient(180deg, rgba(255, 255, 255, ${k.accentTop}) 0%, rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, ${k.accentFoot}) 100%)`,
+    bar: `linear-gradient(180deg, color-mix(in srgb, ${bar} ${Math.round((1 - k.barTop) * 100)}%, #ffffff), ${bar})`,
+  };
 }
 
 /** The CSS variables of one mode: ours and the basic catalog's. */
@@ -77,6 +104,7 @@ export function cssVariables(look: LookAndFeel | undefined, mode: 'light' | 'dar
   const line = c.line ?? withAlpha(c.ink, 0.18);
   const panel = c.panel ?? withAlpha(c.ink, 0.03);
   const accentInk = c.accentInk ?? c.surface;
+  const sheen = sheens(t);
   const v: Record<string, string> = {
     '--bma-color-surface': c.surface, '--bma-color-ink': c.ink, '--bma-color-ink-muted': c.inkMuted ?? c.ink, '--bma-color-accent': c.accent,
     '--bma-color-line': line, '--bma-color-grid': withAlpha(c.ink, 0.08), '--bma-color-card': panel,
@@ -106,6 +134,11 @@ export function cssVariables(look: LookAndFeel | undefined, mode: 'light' | 'dar
     '--bma-shadow-raise': t.shadow === 'none' ? 'none' : '0 2px 8px rgba(0, 0, 0, 0.18)',
     '--bma-ease': 'cubic-bezier(.2, .8, .2, 1)',
     '--bma-texture': `repeating-linear-gradient(45deg, transparent 0 3px, ${withAlpha(c.ink, 0.25)} 3px 4px)`,
+    // the finish (A2UI Remix themes, 2026-12-15): a flat look draws no sheen and its current page as before; a
+    // 'gradient' look lights its buttons, table heads and bars from the top and marks the current page with its
+    // highlight, as a selection
+    '--bma-sheen-control': sheen.control, '--bma-sheen-accent': sheen.accent, '--bma-sheen-bar': sheen.bar,
+    '--bma-nav-current': t.finish === 'gradient' && c.highlight ? c.highlight : 'color-mix(in srgb, var(--bma-color-ink) 6%, transparent)',
     // the basic catalog's variables
     '--a2ui-color-background': c.surface, '--a2ui-color-on-background': c.ink, '--a2ui-color-surface': c.surface, '--a2ui-color-on-surface': c.ink,
     '--a2ui-color-primary': c.accent, '--a2ui-color-on-primary': accentInk, '--a2ui-color-primary-hover': withAlpha(c.accent, 0.85), '--a2ui-color-primary-light': withAlpha(c.accent, 0.2), '--a2ui-color-primary-dark': c.accent,
@@ -121,7 +154,7 @@ export function cssVariables(look: LookAndFeel | undefined, mode: 'light' | 'dar
     // hairline and no shadow in flow; a button is the secondary recipe; a tab is muted ink, the current one ink
     '--a2ui-card-background': panel, '--a2ui-card-border': `1px solid ${line}`, '--a2ui-card-border-radius': `${Math.round(radius * 1.6)}px`,
     '--a2ui-card-padding': `${dense ? unit : unit * 2}px`, '--a2ui-card-margin': `${dense ? unit / 2 : unit}px`, '--a2ui-card-box-shadow': 'none',
-    '--a2ui-button-background': c.field ?? c.surface, '--a2ui-button-border': `1px solid ${line}`, '--a2ui-button-border-radius': `${radius}px`,
+    '--a2ui-button-background': sheen.control === 'none' ? (c.field ?? c.surface) : `${sheen.control}, ${c.field ?? c.surface}`, '--a2ui-button-border': `1px solid ${line}`, '--a2ui-button-border-radius': `${radius}px`,
     '--a2ui-button-padding': `${unit / 2}px ${unit * 1.5}px`, '--a2ui-button-margin': `${unit / 2}px`, '--a2ui-button-box-shadow': 'none', '--a2ui-button-font-weight': '500',
     '--a2ui-tabs-border': `1px solid ${line}`, '--a2ui-tabs-header-background': 'transparent', '--a2ui-tabs-header-background-active': 'transparent',
     '--a2ui-tabs-header-color': c.inkMuted ?? c.ink, '--a2ui-tabs-header-color-active': c.ink, '--a2ui-tabs-content-padding': `${dense ? unit : unit * 2}px 0`,

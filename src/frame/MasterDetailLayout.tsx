@@ -85,10 +85,12 @@ export function MasterDetailLayout({ layout, render }: { layout: MasterDetailSpe
   return (
     <div ref={setHost} className={`as-md as-md-${mode}${drawerOpen ? ' drawer-open' : ''}`} style={style} data-mode={mode}>
       <div className="as-md-master" role="group" aria-label={layout.masterLabel || layout.master} data-page={layout.master} inert={drawerOpen ? true : undefined}>
+        <h2 className="as-visually-hidden">{layout.masterLabel || layout.master}</h2>
         {render(layout.master)}
       </div>
       {mode === 'split' ? (
         <div className="as-md-detail" role="group" aria-label={detailLabel} data-page={layout.detail}>
+          <h2 className="as-visually-hidden">{detailLabel}</h2>
           {open ? null : <p className="as-md-empty">{layout.emptyDetail || 'Select an item to see it here.'}</p>}
           <div hidden={!open}>{render(layout.detail)}</div>
         </div>
@@ -97,7 +99,7 @@ export function MasterDetailLayout({ layout, render }: { layout: MasterDetailSpe
           {drawerOpen ? <div className="as-md-scrim" aria-hidden="true" onClick={dismiss} /> : null}
           <div ref={drawer} className="as-md-sheet" role="dialog" aria-modal="true" aria-label={detailLabel} hidden={!drawerOpen} data-page={layout.detail} onKeyDown={onKey}>
             <div className="as-md-drawer-bar">
-              <span className="as-md-drawer-title">{detailLabel}</span>
+              <h2 className="as-md-drawer-title">{detailLabel}</h2>
               <button ref={close} type="button" className="bma-btn as-md-close" onClick={dismiss}>Close</button>
             </div>
             <div className="as-md-drawer-body">{render(layout.detail)}</div>

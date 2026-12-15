@@ -104,3 +104,34 @@ export function validateLook(look: { tokens: { color: { surface: string; categor
   const dark = look.dark ? validatePalette(look.dark.color.categorical, look.dark.color.surface, Object.values(look.dark.color.status)) : undefined;
   return { light, dark, ok: light.ok && (dark?.ok ?? true) };
 }
+
+/** The colour roles of one mode that text and controls are drawn with. */
+export interface TextColours { surface: string; ink: string; inkMuted?: string; inkFaint?: string; accent: string; accentInk?: string; bar?: string; panel?: string; field?: string; highlight?: string; highlightInk?: string; info?: string; status: Record<string, string> }
+
+/**
+ * The seventh check, text contrast at WCAG 2.2 AA (A2UI Remix themes, 2026-12-15), the same computation as the console's
+ * PaletteValidator.textContrast: the ink, the muted ink and the faintest ink on the surface, the bar, the panels and the
+ * fields (each the surface when a look names none), the accent on the surface (a link), the accent's ink on the accent
+ * (a primary button), a highlight's ink and the ink on the highlight, and the information colour, each at 4.5:1; the
+ * status colours on the surface at 3:1 (a graphic, always with a word beside it). Every built-in look passes it in every
+ * mode; a look of a tenant's is not refused by it.
+ */
+export function textContrast(c: TextColours): PaletteCheck {
+  const low: string[] = [];
+  const need = (fg: string | undefined, bg: string | undefined, what: string, ratio = 4.5) => {
+    if (!fg || !bg) return;
+    const r = contrast(fg, bg);
+    if (r < ratio) low.push(`${what} ${r.toFixed(2)}:1`);
+  };
+  for (const [name, bg] of [['surface', c.surface], ['bar', c.bar ?? c.surface], ['panel', c.panel ?? c.surface], ['field', c.field ?? c.surface]] as const) {
+    need(c.ink, bg, `ink on ${name}`);
+    need(c.inkMuted ?? c.ink, bg, `muted ink on ${name}`);
+    need(c.inkFaint ?? c.inkMuted ?? c.ink, bg, `faint ink on ${name}`);
+  }
+  need(c.accent, c.surface, 'accent on surface');
+  need(c.accentInk ?? c.surface, c.accent, 'accent ink on accent');
+  if (c.highlight) { need(c.highlightInk ?? c.accent, c.highlight, 'highlight ink on highlight'); need(c.ink, c.highlight, 'ink on highlight'); }
+  need(c.info, c.surface, 'information on surface');
+  for (const [k, v] of Object.entries(c.status)) need(v, c.surface, `${k} on surface`, 3);
+  return { check: 'text contrast', ok: !low.length, level: low.length ? 'fail' : 'pass', detail: low.length ? `under WCAG 2.2 AA: ${low.join('; ')}` : 'every text pair ≥ 4.5:1 and every status colour ≥ 3:1' };
+}

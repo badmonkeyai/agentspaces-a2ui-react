@@ -1,7 +1,7 @@
 {
   "name": "@agentspaces/a2ui-react",
   "version": "0.8.0",
-  "description": "The open React renderer of the AgentSpaces A2UI catalogs agentspaces-viz, agentspaces-widgets and agentspaces-geo, with the open custom elements it wraps (the panel split), the look and feel as CSS variables, and the dataviz method for every chart",
+  "description": "The open React renderer of the AgentSpaces A2UI catalogs agentspaces-viz, agentspaces-widgets, agentspaces-geo and agentspaces-work (its own entry, ./work), with the open custom elements it wraps (the panel split), the look and feel as CSS variables, and the dataviz method for every chart",
   "license": "Apache-2.0",
   "author": "Bad Monkey, Inc. <oss@badmonkey.ai> (https://badmonkey.ai)",
   "homepage": "https://github.com/badmonkeyai/agentspaces-a2ui-react#readme",
@@ -36,6 +36,10 @@
     "./elements": {
       "types": "./dist/types/src/elements/index.d.ts",
       "default": "./dist/elements.js"
+    },
+    "./work": {
+      "types": "./dist/types/src/components/work/index.d.ts",
+      "default": "./dist/work.js"
     },
     "./gallery": {
       "types": "./dist/types/src/gallery.d.ts",

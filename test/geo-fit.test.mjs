@@ -31,7 +31,7 @@ async function browser(fixture = 'geo-fit.jsx', ready = FIT_READY) {
   await build({ entryPoints: [join(root, 'test/fixtures', fixture)], outfile: join(dir, 'page.js'), bundle: true, format: 'esm', platform: 'browser', target: 'es2022',
     jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"' }, logLevel: 'error', nodePaths: [join(root, 'node_modules')] });
   writeFileSync(join(dir, 'index.html'), '<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="style.css">'
-    + '<style>body{margin:0}.bma-page{min-height:100vh}</style></head><body><div id="root"></div><script type="module" src="page.js"></script></body></html>');
+    + '<style>html,body,#root,#root>.bma-look{height:100%}body{margin:0}.bma-page{height:100%;display:flex;flex-direction:column}</style></head><body><div id="root"></div><script type="module" src="page.js"></script></body></html>');
   writeFileSync(join(dir, 'style.css'), readFileSync(join(root, 'dist/a2ui-react.css')));
   const types = { html: 'text/html', js: 'text/javascript', css: 'text/css' };
   const server = createServer((req, res) => {

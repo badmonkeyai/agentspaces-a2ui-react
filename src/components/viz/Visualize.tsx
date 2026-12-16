@@ -18,6 +18,7 @@ import type { VisualizeProps } from '../../generated/props';
 import { axisTicks, band, bar, compact, linear } from '../../viz/scale';
 import { missingColumns, seriesOf, specOf, type VSeries, type VisualSpec } from '../../viz/visualize';
 import { HeatmapView } from '../../viz/heatmap-load';
+import { SourceNote } from '../../viz/status';
 
 const W = 640, H = 280, PAD = { l: 48, r: 16, t: 14, b: 30 };
 
@@ -38,7 +39,8 @@ export const Visualize = define<VisualizeProps>('Visualize', ({ props, ctx }) =>
   const onMark = useMemo(() => (markAction ? (scope: MarkScope) => { void ctx.act(markAction, scope as unknown as Record<string, unknown>); } : undefined), [ctx, markAction]);
   if (props.mark === 'heatmap') return <HeatmapView props={props} ctx={ctx} rows={rows} state={state} path={path} />;
   return <VisualizeView spec={spec} rows={rows} hues={tokens.color.categorical} title={props.title} unit={props.unit} tableMode={props.table === 'below' ? 'below' : 'toggle'}
-    state={state} path={path} stack={props.stack === true} dim={dim} onMark={onMark} tools={<ExportControls ctx={ctx} binding={path} formats={props.export} name={props.title} />} />;
+    state={state} path={path} stack={props.stack === true} dim={dim} onMark={onMark} tools={<ExportControls ctx={ctx} binding={path} formats={props.export} name={props.title} />}
+    note={<SourceNote ctx={ctx} rows={path} />} />;
 });
 
 /** What a press on a mark knows: its category, its value and its series (a markAction's relative bindings read these). */
@@ -55,10 +57,12 @@ function markProps(opts: PlotOpts, x: string, series: string, y: number, text: s
 }
 
 /** The drawing of a spec over rows, shared by Visualize and a table's "Chart this". */
-export function VisualizeView({ spec, rows, hues, title, unit, tableMode = 'toggle', onClose, state, path, stack, dim, onMark, tools }: { spec: VisualSpec; rows: readonly Record<string, unknown>[]; hues: readonly string[];
+export function VisualizeView({ spec, rows, hues, title, unit, tableMode = 'toggle', onClose, state, path, stack, dim, onMark, tools, note }: { spec: VisualSpec; rows: readonly Record<string, unknown>[]; hues: readonly string[];
   title?: string; unit?: string; tableMode?: 'toggle' | 'below'; onClose?: () => void;
   /** Stack a column or bar chart's series; dim marks the filters do not admit; run a mark's press; the export menu. */
   stack?: boolean; dim?: PlotOpts['dim']; onMark?: PlotOpts['onMark']; tools?: ReactNode;
+  /** A line under the tools: how the rows' source stands (<rows>Status). */
+  note?: ReactNode;
   /** The bound table not arrived yet, or a value at its path that is no table; a table's "Chart this" passes neither. */
   state?: 'loading' | 'error'; path?: string }) {
   const [table, setTable] = useState(spec.mark === 'table');
@@ -68,14 +72,15 @@ export function VisualizeView({ spec, rows, hues, title, unit, tableMode = 'togg
   const legend = series.length >= 2;
   const direct = series.length <= 4;
   const u = unit ? ' ' + unit : '';
-  const head = (
+  const head = (<>
     <div className="bma-chart-tools">
       {title ? <div className="bma-title">{title}{unit ? <span className="bma-muted bma-small"> ({unit})</span> : null}</div> : null}
       {tableMode === 'toggle' && spec.mark !== 'table' ? <button type="button" className="bma-btn" onClick={() => setTable(t => !t)} aria-pressed={table}>{table ? 'Chart' : 'Table'}</button> : null}
       {onClose ? <button type="button" className="bma-btn" onClick={onClose}>Rows</button> : null}
       {tools}
     </div>
-  );
+    {note}
+  </>);
   if (state === 'loading') return <div className="bma-chart as-visualize" data-component="Visualize" data-mark={spec.mark} data-state="loading">{head}<p className="bma-muted" aria-busy="true">Loading the rows…</p></div>;
   if (state === 'error') {
     return <div className="bma-chart as-visualize" data-component="Visualize" data-mark={spec.mark} data-state="error">{head}<p role="note">Unavailable: the rows at {path} do not read as a table.</p></div>;
@@ -99,7 +104,7 @@ export function VisualizeView({ spec, rows, hues, title, unit, tableMode = 'togg
     <div className="bma-chart as-visualize" data-component="Visualize" data-mark={spec.mark} style={{ position: 'relative' }}>
       {head}
       {table && tableMode === 'toggle' ? tableView : plot ? (
-        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title || `${spec.mark} chart of ${spec.y.join(', ') || 'count'} by ${spec.x}`}
+        <svg viewBox={`0 0 ${W} ${H}`} role={onMark ? 'group' : 'img'} aria-label={title || `${spec.mark} chart of ${spec.y.join(', ') || 'count'} by ${spec.x}`}
           onMouseMove={e => (spec.mark === 'line' || spec.mark === 'area') && setHover(crosshair(e, categories, series, spec.x, u))} onMouseLeave={() => setHover(null)}>
           {plot}
           {hover && (spec.mark === 'line' || spec.mark === 'area') ? <line className="crosshair" x1={hover.x} x2={hover.x} y1={PAD.t} y2={H - PAD.b} /> : null}
@@ -233,7 +238,7 @@ function Donut({ categories, series, hues, unit, title, opts }: { categories: st
   const name = series?.name ?? '';
   return (
     <div className="as-donut">
-      <svg viewBox="0 0 260 260" role="img" aria-label={title || `share of ${name} by category`} className="as-donut-svg">
+      <svg viewBox="0 0 260 260" role={opts.onMark ? 'group' : 'img'} aria-label={title || `share of ${name} by category`} className="as-donut-svg">
         {parts.length === 1 ? <circle cx={cx} cy={cy} r={(R + r) / 2} fill="none" stroke={parts[0].color} strokeWidth={R - r} /> : parts.map(p => {
           const a0 = at, a1 = at + (p.v / total) * Math.PI * 2;
           at = a1;

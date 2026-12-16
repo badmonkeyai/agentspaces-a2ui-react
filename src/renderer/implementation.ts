@@ -79,7 +79,21 @@ export interface FileRef { id?: string; root?: string; name?: string; mediaType?
  * Where a surface's shared files are: the URL of a file's bytes, for a download or for a
  * preview, and, when the page has its own way, the text of a file; keyed by surface id like {@link uploaders}.
  */
-export interface FileSource { url(file: FileRef, view: boolean): string; text?(file: FileRef): Promise<string> }
+export interface FileSource {
+  url(file: FileRef, view: boolean): string;
+  text?(file: FileRef): Promise<string>;
+  /**
+   * The person's chat files, newest first, for a chat's Files panel: the documents an agent saved in the signed-in person's
+   * own chat (a cite whose file is {@link CHAT_FILE}<name>); absent when the page keeps none.
+   */
+  chatFiles?(): Promise<ChatFile[]>;
+  /** Deletes one of the person's chat files (the Files panel's Delete); whether it went. */
+  removeChatFile?(name: string): Promise<boolean>;
+}
+/** One of the person's chat files as the Files panel lists it. */
+export interface ChatFile { name: string; type?: string; bytes?: number; saved?: string }
+/** The prefix of a cite's file that names a chat file rather than a shared file: chat:<name>. */
+export const CHAT_FILE = 'chat:';
 export const fileSources = new Map<string, FileSource>();
 /** How a surface calls its agent's functions, keyed by surface id: set by Surfaces while the surface is drawn. */
 export const agentFunctions = new Map<string, (fn: string, args?: Record<string, unknown>) => Promise<unknown>>();

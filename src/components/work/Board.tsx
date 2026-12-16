@@ -9,10 +9,12 @@
 // {id, fromLane, toLane, position, rev}; the board does not move the card itself, the data that comes back does.
 // The arrows move the selection within a lane and across lanes, Enter runs cardAction. Below 640 px of its own width the
 // board shows one lane at a time with a lane switcher. Cards the page filters do not admit (filterBy) are left out.
+// How the cards' source stands, when its host writes <rows>Status (offline, stale and how old), shows under the tools.
 import { useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
 import { define, fmt, useRows } from '../../renderer/implementation';
 import type { BoardProps } from '../../generated/props';
 import { useFilteredRows } from '../../viz/crossfilter';
+import { SourceNote } from '../../viz/status';
 
 type Row = Record<string, unknown>;
 export interface BoardMove { id: string; fromLane: string; toLane: string; position: number; rev: unknown }
@@ -94,6 +96,7 @@ export const Board = define<BoardProps>('Board', ({ props, ctx }) => {
           ) : null}
         </span>
       </div>
+      <SourceNote ctx={ctx} rows={props.rows} />
       <div className="as-board">
         {lanes.map((l, li) => {
           const list = cardsOf(li);

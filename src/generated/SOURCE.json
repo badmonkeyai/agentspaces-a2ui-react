@@ -2,7 +2,7 @@
   "inputs": {
     "agentspaces-viz": {
       "path": "agentspaces-a2ui/src/main/resources/catalogs/agentspaces-viz/catalog.json",
-      "sha256": "982186cda849b366730688ec4f4493ef6273362d72e8cbeec38865fb88332e50"
+      "sha256": "9916afd776e51efec8591c8bdc3f8441a9e7cb5b3d8cd2435446ca861a7696cc"
     },
     "agentspaces-widgets": {
       "path": "agentspaces-a2ui/src/main/resources/catalogs/agentspaces-widgets/catalog.json",
@@ -18,7 +18,7 @@
     },
     "agentspaces-work": {
       "path": "agentspaces-a2ui/src/main/resources/catalogs/agentspaces-work/catalog.json",
-      "sha256": "23bb44f71a7c14389b82f37ff1dcaca74d9e825c5e6c196f6d4058be6e8a3f7f"
+      "sha256": "6f3b7589bb67b8a735cfd885494895926e3538a0b28cd0b6f01b15825af1cf59"
     },
     "goldens": {
       "path": "agentspaces-a2ui/src/test/resources/golden/surfaces.json",
@@ -28,6 +28,14 @@
       "path": "agentspaces-a2ui-geo/src/test/resources/golden/surfaces.json",
       "sha256": "e7abf63d818035b2bf9d1bc01e31d88730b62742414dec08c812ce28a30f2ab8"
     },
+    "widgetsExamples": {
+      "path": "agentspaces-a2ui/src/main/resources/catalogs/agentspaces-widgets/examples.json",
+      "sha256": "de461d71647160e8e452b40d7216b2b3f9cbc6cae36e69543f100608a248bd92"
+    },
+    "blocksExamples": {
+      "path": "agentspaces-a2ui/src/main/resources/catalogs/agentspaces-blocks/examples.json",
+      "sha256": "e2fa5c5cfb375a0123743e1a8bb7368ae933aeb8f615bd6ab9e55ec6507df110"
+    },
     "look": {
       "path": "agentspaces-a2ui/src/main/resources/catalogs/look-and-feel.schema.json",
       "sha256": "91dac862b4939af089b405da9545efe9d328f54bf947ea4fc36a03a60bcb1f37"
@@ -35,10 +43,10 @@
   },
   "outputs": {
     "catalogs.ts": "9998e5318ceab049f6d8fd0fabf0acc7764fa62a6eb7f34b609a774631086680",
-    "props.ts": "12de63c914cde176ffb3b29517121c151ddd05acb7a11699a1466ccd44cb3c82",
+    "props.ts": "8688a329922095bc87fc88d2d55fbb5555f54f1e179ec86cd58a01b6f7618d7f",
     "registry.ts": "483cc43e2ae2076a0c89ceedf4edfb18f1f43aec452e3e03c6486de0d4d89e90",
     "work-registry.ts": "9304836bd9629c131f69a45b2824a6a01671808612e824c28d54dd507e116aea",
-    "goldens.ts": "06ea2dc48f6650861cc1e64e44122ceba44dd4f76ea4a19a70750be5d0eaa926",
+    "goldens.ts": "f371eb5c98c13fe32b0f54326357e19533836ca18b808243f0b3e35e05ca86c1",
     "look.ts": "6913728d6d64ee0b754a5e3722b127c36c23658b5f61e73b0c83f5ad20afce16"
   }
 }

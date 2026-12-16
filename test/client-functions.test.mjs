@@ -175,7 +175,10 @@ test('copy writes the clipboard; export saves the rows as CSV with formula cells
   } finally {
     URL.createObjectURL = created; URL.revokeObjectURL = revoked;
   }
-  for (const v of ['=1+1', '+1', '-1', '@A1', '\tx', '\rx']) assert.ok(ui.csvCell(v).replace(/^"/, '').startsWith("'"), JSON.stringify(v) + ' is neutralized');
+  for (const v of ['=1+1', '+1', '-2+3', '-1e', '@A1', '\tx', '\rx']) assert.ok(ui.csvCell(v).replace(/^"/, '').startsWith("'"), JSON.stringify(v) + ' is neutralized');
+  // a number held as text (a decimal's exact text) stays a number, as the feed's ExportDoor writes it
+  for (const v of ['-1', '-12.50', '0.5', '-3e7']) assert.equal(ui.csvCell(v), v, JSON.stringify(v) + ' stays a number');
+  assert.equal(ui.csvCell(-12.5), '-12.5', 'a number stays a number');
 });
 
 test('an agent function of the same surface still goes to the agent; a client function is never rewritten into one', async () => {

@@ -11,11 +11,13 @@
 // came of it at /form/<id>/_outcome. Landed, it says so and clears the draft and the values; held for an approval, it
 // says that and clears the draft; refused, it says why, shows each field's error beside it on its step and keeps
 // everything written. A host that answers nothing within SUBMIT_WAIT_MS leaves the draft kept and says so.
+// With schemaRef, each step's fields take their labels, help, options, rules and kind from the data card's JSON Schema at
+// /_schemas/<iri>, as a Form's do: a markdown field draws with the rich editor.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { define, useData } from '../../renderer/implementation';
 import { outcomeLine, useOutcome } from '../../viz/outcome';
 import type { StepperProps } from '../../generated/props';
-import { FieldInput, checkAll, fieldOf, visible, type Field } from '../../viz/fields';
+import { FieldInput, checkAll, fieldOf, fieldsFromSchema, schemaPath, visible, type Field } from '../../viz/fields';
 
 type Step = { id: string; title: string; help?: string; fields: Field[]; child?: string; visibleWhen?: Field['visibleWhen'] };
 
@@ -27,10 +29,13 @@ const NO_ANSWER = 'Sent. The application has not answered yet, so your answers a
 export const Stepper = define<StepperProps>('Stepper', ({ props, ctx }) => {
   const base = typeof props.values === 'string' && props.values.startsWith('/') ? props.values.replace(/\/+$/, '') : `/form/${props.id}`;
   const values = useData<Record<string, unknown>>(ctx, base) ?? {};
+  const schemaRef = typeof props.schemaRef === 'string' ? props.schemaRef : '';
+  const schema = useData<unknown>(ctx, schemaRef ? schemaPath(schemaRef) : undefined);
+  const fromSchema = useMemo(() => fieldsFromSchema(schema), [schema]);
   const all: Step[] = useMemo(() => (Array.isArray(props.steps) ? props.steps : []).filter(s => s && s.id && s.title).map(s => ({
     id: s.id, title: s.title, help: s.help, child: s.child, visibleWhen: s.visibleWhen as Field['visibleWhen'],
-    fields: (Array.isArray(s.fields) ? s.fields : []).map(f => fieldOf(f)).filter((f): f is Field => !!f),
-  })), [props.steps]);
+    fields: (Array.isArray(s.fields) ? s.fields : []).map(f => fieldOf(f, fromSchema.get(typeof f === 'string' ? f : (f as { name?: string } | null)?.name ?? ''))).filter((f): f is Field => !!f),
+  })), [props.steps, fromSchema]);
   const steps = all.filter(s => visible(s, values));
   const [at, setAt] = useState(0);
   const [reached, setReached] = useState(0);

@@ -73,7 +73,7 @@ export function builtInLook(id: string | null | undefined): LookAndFeel | undefi
   return id ? BUILT_IN_LOOKS.find(l => l.id === id) : undefined;
 }
 
-/** Whether a look has a dark mode of its own (a picker offers the light and dark switch only then). */
+/** Whether a look has a dark mode of its own (a picker offers the light and dark switch only then); "dark": {} is none. */
 export function hasDarkMode(look: Pick<LookAndFeel, 'dark'> | undefined): boolean {
-  return !!look?.dark;
+  return !!look?.dark?.color;
 }

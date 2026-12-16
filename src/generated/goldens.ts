@@ -9750,5 +9750,591 @@ export const GOLDENS: GoldenSurface[] = [
     "name": "LayerMenu",
     "state": "error",
     "surfaceId": "geoLayerMenu-error"
+  },
+  {
+    "catalogId": "agentspaces-widgets",
+    "envelopes": [
+      {
+        "createSurface": {
+          "catalogId": "agentspaces-widgets",
+          "surfaceId": "example-chatinput"
+        },
+        "version": "1.0"
+      },
+      {
+        "updateComponents": {
+          "components": [
+            {
+              "children": [
+                "chat"
+              ],
+              "component": "Column",
+              "id": "root"
+            },
+            {
+              "id": "chat",
+              "component": "ChatInput",
+              "key": "main",
+              "agent": "helper",
+              "placeholder": "Ask about a claim",
+              "suggestions": [
+                "Which claims wait for review?"
+              ]
+            }
+          ],
+          "surfaceId": "example-chatinput"
+        },
+        "version": "1.0"
+      },
+      {
+        "updateDataModel": {
+          "path": "/",
+          "surfaceId": "example-chatinput",
+          "value": {
+            "conversations": [
+              {
+                "at": "2026-11-10T09:00:00Z",
+                "attachments": [],
+                "from": {
+                  "kind": "person",
+                  "name": "ana",
+                  "peer": ""
+                },
+                "id": "m-1",
+                "inReplyTo": "",
+                "key": "main",
+                "schemaVersion": 1,
+                "text": "Which claims are over budget?"
+              },
+              {
+                "at": "2026-11-10T09:00:20Z",
+                "attachments": [],
+                "from": {
+                  "kind": "agent",
+                  "name": "helper",
+                  "peer": ""
+                },
+                "id": "m-2",
+                "inReplyTo": "m-1",
+                "key": "main",
+                "schemaVersion": 1,
+                "text": "Two claims: C-1001 and C-1007."
+              }
+            ]
+          }
+        },
+        "version": "1.0"
+      }
+    ],
+    "expectText": [
+      "helper",
+      "Which claims are over budget?",
+      "C-1001 and C-1007"
+    ],
+    "name": "ChatInput",
+    "state": "full",
+    "surfaceId": "example-chatinput"
+  },
+  {
+    "catalogId": "agentspaces-widgets",
+    "envelopes": [
+      {
+        "createSurface": {
+          "catalogId": "agentspaces-widgets",
+          "surfaceId": "example-fileshare"
+        },
+        "version": "1.0"
+      },
+      {
+        "updateComponents": {
+          "components": [
+            {
+              "children": [
+                "share"
+              ],
+              "component": "Column",
+              "id": "root"
+            },
+            {
+              "id": "share",
+              "component": "FileShare",
+              "label": "Drop the claim photos",
+              "multiple": true
+            }
+          ],
+          "surfaceId": "example-fileshare"
+        },
+        "version": "1.0"
+      },
+      {
+        "updateDataModel": {
+          "path": "/",
+          "surfaceId": "example-fileshare",
+          "value": {
+            "files": [
+              {
+                "at": "2026-11-10T09:00:00Z",
+                "by": "ana",
+                "bytes": 182340,
+                "id": "f-1",
+                "mediaType": "image/jpeg",
+                "name": "front-bumper.jpg",
+                "path": "front-bumper.jpg",
+                "replaces": "",
+                "root": "r-f-1",
+                "schemaVersion": 2,
+                "sha256": "sha256:03",
+                "sharedWith": []
+              },
+              {
+                "at": "2026-11-10T09:02:00Z",
+                "by": "ana",
+                "bytes": 48211,
+                "id": "f-2",
+                "mediaType": "application/pdf",
+                "name": "estimate.pdf",
+                "path": "estimate.pdf",
+                "replaces": "",
+                "root": "r-f-2",
+                "schemaVersion": 2,
+                "sha256": "sha256:03",
+                "sharedWith": []
+              }
+            ]
+          }
+        },
+        "version": "1.0"
+      }
+    ],
+    "expectText": [
+      "front-bumper.jpg",
+      "estimate.pdf"
+    ],
+    "name": "FileShare",
+    "state": "full",
+    "surfaceId": "example-fileshare"
+  },
+  {
+    "catalogId": "agentspaces-widgets",
+    "envelopes": [
+      {
+        "createSurface": {
+          "catalogId": "agentspaces-widgets",
+          "surfaceId": "example-approvalcard"
+        },
+        "version": "1.0"
+      },
+      {
+        "updateComponents": {
+          "components": [
+            {
+              "children": [
+                "ballot"
+              ],
+              "component": "Column",
+              "id": "root"
+            },
+            {
+              "id": "ballot",
+              "component": "ApprovalCard"
+            }
+          ],
+          "surfaceId": "example-approvalcard"
+        },
+        "version": "1.0"
+      },
+      {
+        "updateDataModel": {
+          "path": "/",
+          "surfaceId": "example-approvalcard",
+          "value": {
+            "approvals": [
+              {
+                "id": "ap-1",
+                "kind": "payout",
+                "state": "REVIEW",
+                "summary": "Pay claim C-1001: 4,200 USD"
+              },
+              {
+                "id": "ap-2",
+                "kind": "payout",
+                "state": "APPROVED",
+                "summary": "Pay claim C-0998: 310 USD"
+              }
+            ]
+          }
+        },
+        "version": "1.0"
+      }
+    ],
+    "expectText": [
+      "Pay claim C-1001",
+      "Approve",
+      "Reject"
+    ],
+    "name": "ApprovalCard",
+    "state": "full",
+    "surfaceId": "example-approvalcard"
+  },
+  {
+    "catalogId": "agentspaces-widgets",
+    "envelopes": [
+      {
+        "createSurface": {
+          "catalogId": "agentspaces-widgets",
+          "surfaceId": "example-timelinestrip"
+        },
+        "version": "1.0"
+      },
+      {
+        "updateComponents": {
+          "components": [
+            {
+              "children": [
+                "timeline"
+              ],
+              "component": "Column",
+              "id": "root"
+            },
+            {
+              "id": "timeline",
+              "component": "TimelineStrip"
+            }
+          ],
+          "surfaceId": "example-timelinestrip"
+        },
+        "version": "1.0"
+      },
+      {
+        "updateDataModel": {
+          "path": "/",
+          "surfaceId": "example-timelinestrip",
+          "value": {
+            "events": [
+              {
+                "at": "09:00",
+                "kind": "opened",
+                "text": "Claim C-1001 opened"
+              },
+              {
+                "at": "09:20",
+                "kind": "inspected",
+                "text": "Inspector visited the site"
+              },
+              {
+                "at": "10:05",
+                "kind": "approved",
+                "text": "Payout approved"
+              }
+            ]
+          }
+        },
+        "version": "1.0"
+      }
+    ],
+    "expectText": [
+      "Claim C-1001 opened",
+      "Payout approved"
+    ],
+    "name": "TimelineStrip",
+    "state": "full",
+    "surfaceId": "example-timelinestrip"
+  },
+  {
+    "catalogId": "agentspaces-widgets",
+    "envelopes": [
+      {
+        "createSurface": {
+          "catalogId": "agentspaces-widgets",
+          "surfaceId": "example-conversationlist"
+        },
+        "version": "1.0"
+      },
+      {
+        "updateComponents": {
+          "components": [
+            {
+              "children": [
+                "chats"
+              ],
+              "component": "Column",
+              "id": "root"
+            },
+            {
+              "id": "chats",
+              "component": "ConversationList",
+              "key": "helper",
+              "reads": "/threads",
+              "label": "Conversations"
+            }
+          ],
+          "surfaceId": "example-conversationlist"
+        },
+        "version": "1.0"
+      },
+      {
+        "updateDataModel": {
+          "path": "/",
+          "surfaceId": "example-conversationlist",
+          "value": {
+            "threads": [
+              {
+                "at": "2026-11-09T09:00:00Z",
+                "attachments": [],
+                "from": {
+                  "kind": "person",
+                  "name": "ana",
+                  "peer": ""
+                },
+                "id": "t-1",
+                "inReplyTo": "",
+                "key": "helper:p:0123456789abcdef:c-1",
+                "schemaVersion": 1,
+                "text": "What did we spend in Q3?"
+              },
+              {
+                "at": "2026-11-09T09:00:10Z",
+                "attachments": [],
+                "from": {
+                  "kind": "agent",
+                  "name": "helper",
+                  "peer": ""
+                },
+                "id": "t-2",
+                "inReplyTo": "t-1",
+                "key": "helper:p:0123456789abcdef:c-1",
+                "schemaVersion": 1,
+                "text": "About 4.2 million."
+              },
+              {
+                "at": "2026-11-10T08:00:00Z",
+                "attachments": [],
+                "from": {
+                  "kind": "person",
+                  "name": "ana",
+                  "peer": ""
+                },
+                "id": "t-3",
+                "inReplyTo": "",
+                "key": "helper:p:0123456789abcdef:c-2",
+                "schemaVersion": 1,
+                "text": "Plan the March team trip"
+              }
+            ]
+          }
+        },
+        "version": "1.0"
+      }
+    ],
+    "expectText": [
+      "New chat",
+      "What did we spend in Q3?",
+      "Plan the March team trip"
+    ],
+    "name": "ConversationList",
+    "state": "full",
+    "surfaceId": "example-conversationlist"
+  },
+  {
+    "catalogId": "agentspaces-blocks",
+    "envelopes": [
+      {
+        "createSurface": {
+          "catalogId": "agentspaces-blocks",
+          "surfaceId": "example-codeblock"
+        },
+        "version": "1.0"
+      },
+      {
+        "updateComponents": {
+          "components": [
+            {
+              "children": [
+                "code"
+              ],
+              "component": "Column",
+              "id": "root"
+            },
+            {
+              "id": "code",
+              "component": "CodeBlock",
+              "lang": "python",
+              "source": "def payout(claim):\n    return claim.amount - claim.deductible\n"
+            }
+          ],
+          "surfaceId": "example-codeblock"
+        },
+        "version": "1.0"
+      }
+    ],
+    "expectText": [
+      "def payout(claim)",
+      "deductible"
+    ],
+    "name": "CodeBlock",
+    "state": "full",
+    "surfaceId": "example-codeblock"
+  },
+  {
+    "catalogId": "agentspaces-blocks",
+    "envelopes": [
+      {
+        "createSurface": {
+          "catalogId": "agentspaces-blocks",
+          "surfaceId": "example-diagram"
+        },
+        "version": "1.0"
+      },
+      {
+        "updateComponents": {
+          "components": [
+            {
+              "children": [
+                "diagram"
+              ],
+              "component": "Column",
+              "id": "root"
+            },
+            {
+              "id": "diagram",
+              "component": "Diagram",
+              "source": "flowchart LR\n  Submitted --> Inspected --> Approved\n"
+            }
+          ],
+          "surfaceId": "example-diagram"
+        },
+        "version": "1.0"
+      }
+    ],
+    "expectText": [
+      "Submitted",
+      "Inspected",
+      "Approved"
+    ],
+    "name": "Diagram",
+    "state": "full",
+    "surfaceId": "example-diagram"
+  },
+  {
+    "catalogId": "agentspaces-blocks",
+    "envelopes": [
+      {
+        "createSurface": {
+          "catalogId": "agentspaces-blocks",
+          "surfaceId": "example-dependencygraph"
+        },
+        "version": "1.0"
+      },
+      {
+        "updateComponents": {
+          "components": [
+            {
+              "children": [
+                "deps"
+              ],
+              "component": "Column",
+              "id": "root"
+            },
+            {
+              "id": "deps",
+              "component": "DependencyGraph",
+              "format": "deps",
+              "source": "intake -> inspection\ninspection -> payout: approved\nintake -> fraud check\n"
+            }
+          ],
+          "surfaceId": "example-dependencygraph"
+        },
+        "version": "1.0"
+      }
+    ],
+    "expectText": [
+      "intake",
+      "inspection",
+      "payout"
+    ],
+    "name": "DependencyGraph",
+    "state": "full",
+    "surfaceId": "example-dependencygraph"
+  },
+  {
+    "catalogId": "agentspaces-blocks",
+    "envelopes": [
+      {
+        "createSurface": {
+          "catalogId": "agentspaces-blocks",
+          "surfaceId": "example-chartblock"
+        },
+        "version": "1.0"
+      },
+      {
+        "updateComponents": {
+          "components": [
+            {
+              "children": [
+                "chart"
+              ],
+              "component": "Column",
+              "id": "root"
+            },
+            {
+              "id": "chart",
+              "component": "ChartBlock",
+              "source": "{\"mark\":\"bar\",\"x\":\"region\",\"y\":\"claims\",\"title\":\"Claims by region\",\"rows\":[{\"region\":\"North\",\"claims\":42},{\"region\":\"South\",\"claims\":31},{\"region\":\"West\",\"claims\":18}]}"
+            }
+          ],
+          "surfaceId": "example-chartblock"
+        },
+        "version": "1.0"
+      }
+    ],
+    "expectText": [
+      "Claims by region",
+      "North",
+      "South"
+    ],
+    "name": "ChartBlock",
+    "state": "full",
+    "surfaceId": "example-chartblock"
+  },
+  {
+    "catalogId": "agentspaces-blocks",
+    "envelopes": [
+      {
+        "createSurface": {
+          "catalogId": "agentspaces-blocks",
+          "surfaceId": "example-tableblock"
+        },
+        "version": "1.0"
+      },
+      {
+        "updateComponents": {
+          "components": [
+            {
+              "children": [
+                "table"
+              ],
+              "component": "Column",
+              "id": "root"
+            },
+            {
+              "id": "table",
+              "component": "TableBlock",
+              "format": "csv",
+              "source": "claim,region,amount\nC-1001,North,4200\nC-1002,South,310\n"
+            }
+          ],
+          "surfaceId": "example-tableblock"
+        },
+        "version": "1.0"
+      }
+    ],
+    "expectText": [
+      "claim",
+      "C-1001",
+      "C-1002"
+    ],
+    "name": "TableBlock",
+    "state": "full",
+    "surfaceId": "example-tableblock"
   }
 ];

@@ -11,6 +11,7 @@ import MarkdownIt from 'markdown-it';
 import type Token from 'markdown-it/lib/token.mjs';
 import { createElement, Fragment, useState, type ReactNode } from 'react';
 import { BlockFence, blockRenderer, fenceLang, useBlocks } from '../blocks/registry';
+import { useReach } from '../blocks/reach';
 
 const md = new MarkdownIt({ html: false, linkify: false, typographer: false });
 // an image may name one of the page's files as file:<id> (the blocks' image); markdown-it refuses file: by default, and
@@ -30,6 +31,7 @@ export function Markdown({ markdown, copy = false }: { markdown: string; copy?: 
 /** A code block with a Copy button; the button says Copied for two seconds. */
 function CodeBlock({ code }: { code: string }) {
   const [copied, setCopied] = useState(false);
+  const box = useReach<HTMLPreElement>('Code');
   const run = () => {
     const clip = typeof navigator !== 'undefined' ? navigator.clipboard : undefined;
     if (!clip) return;
@@ -37,7 +39,13 @@ function CodeBlock({ code }: { code: string }) {
   };
   return createElement('div', { className: 'as-code' },
     createElement('button', { type: 'button', className: 'bma-btn as-code-copy', onClick: run, 'aria-label': 'Copy the code' }, copied ? 'Copied' : 'Copy'),
-    createElement('pre', null, createElement('code', null, code)));
+    createElement('pre', { ref: box }, createElement('code', null, code)));
+}
+
+/** Code with no Copy button; a keyboard reaches it while it scrolls sideways. */
+function PlainCode({ code }: { code: string }) {
+  const box = useReach<HTMLPreElement>('Code');
+  return createElement('pre', { ref: box }, createElement('code', null, code));
 }
 
 /**
@@ -47,7 +55,7 @@ function CodeBlock({ code }: { code: string }) {
 function Fence({ code, info, copy }: { code: string; info: string; copy: boolean }) {
   const { enabled } = useBlocks();
   const lang = fenceLang(info);
-  const plain = copy ? createElement(CodeBlock, { code }) : createElement('pre', null, createElement('code', null, code));
+  const plain = copy ? createElement(CodeBlock, { code }) : createElement(PlainCode, { code });
   if (lang && enabled.has(lang) && blockRenderer(lang)) return createElement(BlockFence, { code, lang, fallback: plain });
   if (enabled.has('code') && blockRenderer('code')) return createElement(BlockFence, { code, lang: lang || 'code', use: 'code', fallback: plain });
   return plain;

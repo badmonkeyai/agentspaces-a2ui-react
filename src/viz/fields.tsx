@@ -51,6 +51,28 @@ export function fieldOf(spec: unknown, fromSchema?: Field): Field | undefined {
   };
 }
 
+/**
+ * A datetime field's value as it is stored: the instant the person's local date and time name, in UTC, as RFC 3339
+ * ("2026-12-18T15:00:00Z"); empty stays empty, and a value that is no date is kept as typed for the checks to judge. A
+ * value with no zone is not an RFC 3339 date-time (D20's value rule), so an index could not order it (the A2UI Remix
+ * study fixes, 2026-12-15).
+ */
+export function instantOfLocal(local: string): string {
+  if (!local) return '';
+  const t = new Date(local).getTime();
+  return Number.isFinite(t) ? new Date(t).toISOString().replace(/\.\d{3}Z$/, 'Z') : local;
+}
+
+/** A stored instant as a datetime-local input shows it, in the viewer's time zone; a value with no zone as it is. */
+export function localOfInstant(value: string): string {
+  if (!value) return '';
+  if (!/(Z|[+-]\d\d:?\d\d)$/.test(value)) return value.slice(0, 16);
+  const d = new Date(value);
+  if (!Number.isFinite(d.getTime())) return value.slice(0, 16);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
 /** The fields a JSON Schema 2020-12 object gives, by name: title, description, enum, format, bounds, pattern, required. */
 export function fieldsFromSchema(schema: unknown): Map<string, Field> {
   const out = new Map<string, Field>();
@@ -164,7 +186,7 @@ export function FieldInput({ field: f, value, error, onChange, ctx, idPrefix }: 
       break;
     case 'email': case 'url': case 'date': case 'time':
       control = <input {...common} type={f.type} placeholder={f.placeholder} value={text} onChange={e => onChange(e.target.value)} />; break;
-    case 'datetime': control = <input {...common} type="datetime-local" value={text.replace(/Z$/, '').slice(0, 16)} onChange={e => onChange(e.target.value)} />; break;
+    case 'datetime': control = <input {...common} type="datetime-local" value={localOfInstant(text)} onChange={e => onChange(instantOfLocal(e.target.value))} />; break;
     case 'select':
       control = <select {...common} value={text} onChange={e => onChange(e.target.value)}><option value="">Choose…</option>{f.options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select>; break;
     case 'multiselect': {

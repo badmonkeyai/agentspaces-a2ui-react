@@ -11,9 +11,11 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { chromeSkip } from '../tools/chrome.mjs';
 
-const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const skip = existsSync(CHROME) ? false : 'no Chrome at ' + CHROME;
+// without Chrome: skipped with a NOT CHECKED reason, and a failing test where the run requires Chrome (tools/chrome.mjs)
+const { chrome: CHROME, skip, required: chromeMissing } = chromeSkip('responsive-mobile');
+if (chromeMissing) test('Chrome is here, since this run requires it (REQUIRE_CHROME or CI)', () => assert.fail('no Chrome at ' + CHROME + '; set CHROME=<path to Chrome>'));
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.mjs': 'text/javascript' };
 

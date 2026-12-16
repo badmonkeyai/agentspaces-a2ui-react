@@ -7,6 +7,7 @@
 // adds only <span class="hljs-..."> around it; that markup is sanitized again to spans with a class before it enters the page.
 import { createElement, useEffect, useState } from 'react';
 import type { BlockProps } from './registry';
+import { useReach } from './reach';
 
 type Highlighter = (code: string, lang: string) => string;
 let loading: Promise<Highlighter> | undefined;
@@ -28,6 +29,7 @@ export function highlighter(): Promise<Highlighter> {
 export function CodePack({ code, lang }: BlockProps) {
   const [html, setHtml] = useState<string | undefined>(undefined);
   const [copied, setCopied] = useState(false);
+  const box = useReach<HTMLPreElement>(lang && lang !== 'code' ? `Code in ${lang}` : 'Code');
   useEffect(() => {
     let gone = false;
     highlighter().then(h => { if (!gone) setHtml(h(code, lang === 'code' ? '' : lang)); }, () => undefined);
@@ -39,7 +41,7 @@ export function CodePack({ code, lang }: BlockProps) {
   };
   return createElement('div', { className: 'as-code as-block-highlighted', 'data-lang': lang },
     createElement('button', { type: 'button', className: 'bma-btn as-code-copy', onClick: copy, 'aria-label': 'Copy the code' }, copied ? 'Copied' : 'Copy'),
-    createElement('pre', null, html === undefined
+    createElement('pre', { ref: box }, html === undefined
       ? createElement('code', null, code)
       : createElement('code', { className: 'hljs', dangerouslySetInnerHTML: { __html: html } })));
 }

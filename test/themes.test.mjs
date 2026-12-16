@@ -102,3 +102,17 @@ test('a light-only look keeps a light colour scheme under the dark mode; a dark 
     await unmount();
   }
 });
+
+test('a light-only look as a console carries it, with an empty dark mode (dark: {}), draws its light tokens in dark mode and offers no dark mode', async () => {
+  // the console's LookAndFeel record always has a dark map, empty for a one-mode look; its app host and its looks list
+  // serve it as "dark": {} (the survey-suite FIT of 2026-12-15: the page threw reading 'line' of undefined in dark mode)
+  const carried = { ...ui.builtInLook('clean'), dark: {} };
+  assert.equal(ui.modeTokens(carried, 'dark'), carried.tokens);
+  assert.equal(ui.cssVariables(carried, 'dark')['--bma-color-surface'], '#FFFFFF');
+  assert.equal(ui.hasDarkMode(carried), false);
+  assert.equal(ui.validateLook(carried).dark, undefined);
+  const { container, unmount } = await mount(React.createElement(ui.LookAndFeelProvider, { look: carried, mode: 'dark' }, React.createElement('p', null, 'drawn')));
+  assert.equal(container.querySelector('.bma-look').style.colorScheme, 'light');
+  assert.match(container.textContent, /drawn/);
+  await unmount();
+});

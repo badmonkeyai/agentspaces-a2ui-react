@@ -19,6 +19,8 @@ async function draw(id, components, data, catalogId = WORK) {
   await flush();
   return { ...m, heard };
 }
+/** A month cell's name: its hidden date and count (the cell is named by its content). */
+const cellName = c => ((c && c.querySelector('.as-cal-name')) || {}).textContent || '';
 const byText = (root, sel, text) => [...root.querySelectorAll(sel)].find(b => b.textContent.trim() === text);
 
 test('the work entry registers its four components on agentspaces-work, which draws agentspaces-viz beside them', () => {
@@ -156,17 +158,17 @@ test('Board and Calendar follow the page filters they name; Calendar is a grid w
   const grid = container.querySelector('[role="grid"]');
   assert.match(grid.getAttribute('aria-label'), /December 2026/);
   const focused = () => grid.querySelector('[role="gridcell"][tabindex="0"]');
-  assert.match(focused().getAttribute('aria-label'), /14 December|December 14/);
-  assert.match(focused().getAttribute('aria-label'), /1 event/);
+  assert.match(cellName(focused()), /14 December|December 14/);
+  assert.match(cellName(focused()), /1 event/);
   focused().focus();
   await key(focused(), 'ArrowRight'); await flush();
-  assert.match(document.activeElement.getAttribute('aria-label'), /15/);
+  assert.match(cellName(document.activeElement), /15/);
   await key(document.activeElement, 'ArrowDown'); await flush();
-  assert.match(document.activeElement.getAttribute('aria-label'), /22/);
+  assert.match(cellName(document.activeElement), /22/);
   await key(document.activeElement, 'Home'); await flush();
-  assert.match(document.activeElement.getAttribute('aria-label'), /Monday/);
+  assert.match(cellName(document.activeElement), /Monday/);
   await key(document.activeElement, 'End'); await flush();
-  assert.match(document.activeElement.getAttribute('aria-label'), /Sunday/);
+  assert.match(cellName(document.activeElement), /Sunday/);
   await key(document.activeElement, 'PageDown'); await flush();
   assert.match(container.querySelector('[role="grid"]').getAttribute('aria-label'), /January 2027/);
   await key(document.activeElement, 'PageUp'); await flush();
@@ -182,7 +184,7 @@ test('Board and Calendar follow the page filters they name; Calendar is a grid w
   // move by drag: a timed event keeps its time of day and its length
   await React.act(async () => {
     [...container.querySelectorAll('.as-cal-event')].find(b => /Basement/.test(b.textContent)).dispatchEvent(new Event('dragstart', { bubbles: true }));
-    const target = [...grid.querySelectorAll('[role="gridcell"]')].find(c => /17 December|December 17/.test(c.getAttribute('aria-label')));
+    const target = [...grid.querySelectorAll('[role="gridcell"]')].find(c => /17 December|December 17/.test(cellName(c)));
     target.dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }));
   });
   await flush();

@@ -14,7 +14,12 @@
 // submit writes what came of it at /form/<id>/_outcome ({state, message, n}): the form then says it was saved, or why
 // not, or that it waits for an approval, and a refusal's field errors at /form/<id>/_errors show beside their fields
 // wherever the values live. A section whose fields all hide by their visibleWhen is not drawn.
-import { useMemo, useRef, useState } from 'react';
+// A form over a record its host writes (values outside /form/<id>) keeps the person's edits in a draft at /form/<id>, over
+// the record: a live update of the record never overwrites what the person typed, and the submit sends the record's
+// _key and the _rev it had when the editing began, so a change by someone else meanwhile is refused as a stale revision
+// rather than overwritten. The draft is the record's alone (a selection of another record shows that record), it clears
+// when the submit is saved, and after a refusal the next submit is over the record as it is now.
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { define, useData } from '../../renderer/implementation';
 import type { FormProps } from '../../generated/props';
 import { FieldInput, checkAll, fieldOf, fieldsFromSchema, schemaPath, visible, type Field } from '../../viz/fields';
@@ -29,7 +34,18 @@ export const Form = define<FormProps>('Form', ({ props, ctx }) => {
   const schema = useData<unknown>(ctx, schemaRef ? schemaPath(schemaRef) : undefined);
   const base = typeof props.values === 'string' && props.values.startsWith('/') ? props.values.replace(/\/+$/, '') : `/form/${props.id}`;
   const errorsAt = typeof props.errors === 'string' && props.errors.startsWith('/') ? props.errors.replace(/\/+$/, '') : `${base}/_errors`;
-  const values = useData<Record<string, unknown>>(ctx, base) ?? {};
+  const record = useData<Record<string, unknown>>(ctx, base) ?? {};
+  // the draft over a record the host writes: the person's edits at /form/<id>, and _base, the record's key and revision
+  // when the editing began
+  const own = `/form/${props.id}`;
+  const overlay = base !== own && !base.startsWith(own + '/');
+  const kept = useData<Record<string, unknown>>(ctx, overlay ? own : undefined);
+  const recordKey = typeof record._key === 'string' || typeof record._key === 'number' ? String(record._key) : '';
+  const began = kept?._base as { key?: string; rev?: unknown } | undefined;
+  const drafting = overlay && !!began && began.key === recordKey;
+  const draft = drafting ? Object.fromEntries(Object.entries(kept ?? {}).filter(([k]) => !k.startsWith('_'))) : {};
+  const values: Record<string, unknown> = drafting ? { ...record, ...draft } : record;
+  const dropDraft = () => { for (const k of Object.keys(kept ?? {})) if (!k.startsWith('_')) ctx.set(`${own}/${k}`, undefined); ctx.set(`${own}/_base`, undefined); };
   const atValues = useData<Record<string, string>>(ctx, errorsAt);
   // a host writes a refusal's field errors under the form's id, whatever its values path (a dossier's /record/0)
   const ownErrors = `/form/${props.id}/_errors`;
@@ -59,7 +75,8 @@ export const Form = define<FormProps>('Form', ({ props, ctx }) => {
   const all = sections.flatMap(s => s.fields);
   const errorOf = (name: string) => local[name] || (typeof provided[name] === 'string' ? provided[name] : '');
   const change = (f: Field, v: unknown) => {
-    ctx.set(`${base}/${f.name}`, v);
+    if (overlay && !drafting) { dropDraft(); ctx.set(`${own}/_base`, { key: recordKey, rev: record._rev }); }
+    ctx.set(`${overlay ? own : base}/${f.name}`, v);
     // an error clears as the person edits its field, the provider's too
     if (local[f.name]) setLocal(l => { const n = { ...l }; delete n[f.name]; return n; });
     if (atValues?.[f.name]) ctx.set(`${errorsAt}/${f.name}`, undefined);
@@ -77,10 +94,19 @@ export const Form = define<FormProps>('Form', ({ props, ctx }) => {
     }
     setSummary('');
     const shown = Object.fromEntries(all.filter(f => visible(f, values) && values[f.name] !== undefined).map(f => [f.name, values[f.name]]));
-    const record = Object.fromEntries((['_key', '_rev'] as const).filter(k => typeof values[k] === 'string' || typeof values[k] === 'number').map(k => [k, values[k]]));
+    // the record's revision when the editing began, not the newest a live update brought
+    const revs: Record<string, unknown> = { _key: record._key, _rev: drafting ? began!.rev : record._rev };
+    const which = Object.fromEntries((['_key', '_rev'] as const).filter(k => typeof revs[k] === 'string' || typeof revs[k] === 'number').map(k => [k, revs[k]]));
     setSentAt(outcome?.n ?? 0);
-    ctx.dispatch(props.submitAction, { values: shown, ...record, ...(fragment ? { fragment } : {}), ...(schemaRef ? { schemaRef } : {}) });
+    ctx.dispatch(props.submitAction, { values: shown, ...which, ...(fragment ? { fragment } : {}), ...(schemaRef ? { schemaRef } : {}) });
   };
+  // saved: the record the host writes holds the edits, so the draft goes; refused: the record shown is the one the next
+  // submit is over (a stale revision's current record), and the edits stay
+  useEffect(() => {
+    if (!answer || !overlay || !drafting) return;
+    if (answer.state === 'saved') dropDraft();
+    else if (answer.state === 'refused' && began && began.rev !== record._rev) ctx.set(`${own}/_base`, { key: recordKey, rev: record._rev });
+  }, [answer?.n]); // eslint-disable-line react-hooks/exhaustive-deps
   const said = answer ? outcomeLine(answer, 'Saved.') : undefined;
   const named = fragment ? fragment.split(/[#/]/).pop() : '';
   if (!all.length) return <div className="bma-empty" data-component="Form">{named ? `The fragment ${named} names no field yet.` : 'This form names no field yet.'}</div>;

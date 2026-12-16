@@ -101,7 +101,7 @@ export function validatePalette(categorical: string[], surface: string, status: 
 /** Both modes of a look through the validator (the dark mode against the dark surface). */
 export function validateLook(look: { tokens: { color: { surface: string; categorical: string[]; status: Record<string, string> } }; dark?: { color: { surface: string; categorical: string[]; status: Record<string, string> } } }): { light: PaletteReport; dark?: PaletteReport; ok: boolean } {
   const light = validatePalette(look.tokens.color.categorical, look.tokens.color.surface, Object.values(look.tokens.color.status));
-  const dark = look.dark ? validatePalette(look.dark.color.categorical, look.dark.color.surface, Object.values(look.dark.color.status)) : undefined;
+  const dark = look.dark?.color ? validatePalette(look.dark.color.categorical, look.dark.color.surface, Object.values(look.dark.color.status)) : undefined;
   return { light, dark, ok: light.ok && (dark?.ok ?? true) };
 }
 

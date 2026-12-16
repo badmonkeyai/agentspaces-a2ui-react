@@ -7,10 +7,12 @@ import { define, fmt, useData, useRows } from '../../renderer/implementation';
 import type { StatProps } from '../../generated/props';
 import { useFilteredRows } from '../../viz/crossfilter';
 import { figure } from '../../viz/figures';
+import { SourceNote } from '../../viz/status';
 
 /**
  * agentspaces-viz/Stat: one figure with its label, unit, delta, and status (the status palette, with its word, never colour
- * alone). A figure reads grouped in thousands by the reader's locale (111,161.93).
+ * alone). A figure reads grouped in thousands by the reader's locale (111,161.93). A figure over rows says, beside it, how
+ * its source stands when its host writes <rows>Status (offline, stale and how old, failed).
  */
 /** A string that names a place in the data model starts with a slash; any other string is the figure itself. */
 const pointer = (v: unknown): string | undefined => (typeof v === 'string' && v.startsWith('/') ? v : undefined);
@@ -47,6 +49,7 @@ export const Stat = define<StatProps>('Stat', ({ props, ctx }) => {
       <span className="value">{figure(value)}{props.unit ? <span className="unit">{String(props.unit)}</span> : null}</span>
       {d !== undefined && Number.isFinite(d) ? <span className="delta" aria-label="change">{d > 0 ? '▲ +' : d < 0 ? '▼ ' : '• '}{fmt(d)}</span> : null}
       {s ? <span className={`bma-status bma-status-${s} bma-small`}>{s}</span> : null}
+      {pointer(props.rows) ? <SourceNote ctx={ctx} rows={props.rows} /> : null}
     </div>
   );
 });

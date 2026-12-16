@@ -13,12 +13,16 @@ export const MARGIN = 0.10;
 
 /** The goals in bytes, gzipped. */
 export const GOALS = {
-  entries: { library: 51300, elements: 4522, gallery: 10757, work: 6542, css: 23721 },
+  // gallery and goldens: the golden surfaces, data a gallery loads on first use and never on the start path; 12,222 B on
+  // 2026-12-15 once they took the ten examples kept next to the widgets and blocks catalogs (srad/a2ui-remix.md §10.27)
+  // work: 7,356 B on 2026-12-15 once its Calendar wrote the range it shows (rangePath), its Stepper read the data card's
+  // schema (schemaRef) and its Board and Calendar said how their source stands (Phase B part 3 of the A2UI Remix review)
+  entries: { library: 51300, elements: 4522, gallery: 12222, work: 7356, css: 23721 },
   // dist/index.js and the chunks it imports when it loads (16 files on 2026-12-14)
   startup: { library: 101059 },
   chunks: {
     library: {
-      'HeatmapView': 3095, 'shared': 969, 'deprecated-views': 6705, 'diff': 1273, 'goldens': 10757, 'graph-gl': 2018,
+      'HeatmapView': 3095, 'shared': 969, 'deprecated-views': 6705, 'diff': 1273, 'goldens': 12222, 'graph-gl': 2018,
       'layout-views': 3219, 'map-adapter': 6538, 'tree-view': 3245, 'views': 13508,
     },
     work: { 'work-editor': 1604 },

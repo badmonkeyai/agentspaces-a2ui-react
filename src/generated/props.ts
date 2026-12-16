@@ -64,6 +64,8 @@ export interface DataTableProps {
   sort?: string;
   filter?: boolean;
   pageSize?: number;
+  pageInfo?: string;   // server paging: the data model path of the binding's page, {after, more, total, afterPath} (a feed writes it at <rows>Page); the table's Next asks for the page after the one shown while more is true, and Back for the one before it
+  afterPath?: string;   // server paging: the page path the table writes the next page's cursor to (the binding's paginate.afterPath); pageInfo's afterPath when absent; cleared for the first page
   rowAction?: string;   // the action a row's button dispatches with {row}
   rowActionLabel?: string;   // the words on each row's button; the action's name when absent. The button's accessible name adds the row's first column, so a screen reader tells the rows' buttons apart
   rowActions?: Array<{ action: string; label: string; pick?: { from: string; map?: string; dispatch?: boolean }; open?: { page: string; tab?: string } }>;   // several row buttons, each dispatching its action with {row}, beside rowAction (which stays); each button's accessible name adds the row's first column; an action with pick sets the map's pick set in place of a dispatch, or beside it with pick.dispatch
@@ -721,6 +723,7 @@ export interface StepperProps {
   component: "Stepper";
   title?: string;
   steps: Array<{ id: string; title: string; help?: string; fields?: Array<{ name: string; type?: "text" | "textarea" | "number" | "currency" | "email" | "url" | "select" | "multiselect" | "radio" | "checkbox" | "switch" | "date" | "datetime" | "time" | "slider" | "rating" | "file" | "geopoint"; label?: string; help?: string; required?: boolean; placeholder?: string; options?: Array<string | { value: string; label?: string }>; min?: number; max?: number; step?: number; pattern?: string; currency?: string; accept?: string; visibleWhen?: { field: string; eq?: unknown; in?: Array<unknown> } }>; child?: string; visibleWhen?: { field: string; eq?: unknown; in?: Array<unknown> } }>;
+  schemaRef?: string;   // a data card's schema IRI: each step's fields take their labels, help, options, rules and kind (a markdown field draws as the rich editor) from the JSON Schema at /_schemas/<iri>, as a Form's do
   values?: string;   // where the values live; /form/<id> by default
   submitAction: string;
   submitLabel?: string;
@@ -767,6 +770,7 @@ export interface CalendarProps {
   revField?: string;
   view?: "month" | "week" | "day" | "agenda";
   date?: string;   // the day it opens on (YYYY-MM-DD); today by default
+  rangePath?: string;   // a page path where the calendar writes the range it shows, {start, end}: the first and the last visible day's start and end in the viewer's zone, as RFC 3339 instants in UTC; a binding reads the visible range by where.<startField> against <rangePath>/start and <rangePath>/end
   eventAction?: unknown;   // an A2UI 1.0 action: an event for the agent, or a functionCall (a client function such as toggleFilter or sequence); relative @path bindings in it resolve against the item it acts on
   slotAction?: unknown;   // an A2UI 1.0 action: an event for the agent, or a functionCall (a client function such as toggleFilter or sequence); relative @path bindings in it resolve against the item it acts on
   moveAction?: unknown;   // an A2UI 1.0 action: an event for the agent, or a functionCall (a client function such as toggleFilter or sequence); relative @path bindings in it resolve against the item it acts on

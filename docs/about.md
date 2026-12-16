@@ -29,6 +29,16 @@ A host adds its own catalog with `registerComponents(catalogId, implementations)
 - **A row button's words.** A `DataTable` row button reads `rowActionLabel` and is named with the row's first column.
 - **Text into an action.** A basic `TextField` bound to a path and a `Button` whose action context reads the same path send what the person typed with the press, so a page needs no form for a one-field box.
 
+## Data a host keeps writing
+
+A host such as an application feed writes a view's rows at a path and may write how they stand beside them. The renderer reads both.
+
+- **Server paging.** A `DataTable` with `pageInfo` (the path of the page the host writes, `{after, more, total, afterPath}`) and an `afterPath` under `/_page/` shows one page of many. Next writes the page's `after` cursor to `afterPath`, so the host draws the next page. Back writes the cursor of the page before, since the table keeps the cursors it used. A change of the page filters starts again at the first page.
+- **The source's state.** `DataTable`, `Visualize`, `Stat`, `Board` and `Calendar` read `<rows>Status` beside their rows. When the source is offline, has not answered lately, could not answer, or the rows were cut, each says so in one polite line, with how old the rows are. A healthy status, or none, says nothing.
+- **A calendar's range.** A `Calendar` with `rangePath` writes the range it shows there, `{start, end}`, as RFC 3339 instants: the first visible day's start and the last one's end, in the viewer's zone. A binding that reads it reads the visible month, not the oldest rows.
+- **A stepper's schema.** A `Stepper` with `schemaRef` takes its fields' labels, help, options, rules and kinds from the data card's schema at `/_schemas/<iri>`, as a `Form` does. A markdown field draws with the rich editor.
+- **A form over a live record.** A `Form` whose `values` name a record the host writes keeps the person's edits in a draft at `/form/<id>`. A live update of the record never overwrites what they typed. The submit sends the record's `_key` and the `_rev` it had when the editing began, so a change by someone else meanwhile is refused as a stale revision. The draft clears when the save lands.
+
 ## Actions and agent functions
 
 - **Actions.** `Surfaces` hands every action a person takes to `onAction`, in A2UI 1.0's shape. The host posts it back to the agent that draws the surface.

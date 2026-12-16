@@ -7,6 +7,7 @@
 import { createElement } from 'react';
 import { parseCsv } from '../files/files';
 import { AsCode, BlockError, type BlockProps } from './registry';
+import { useReach } from './reach';
 
 export const MAX_ROWS = 10000;
 export const SHOWN = 500;
@@ -29,10 +30,11 @@ export function parseTable(code: string, lang: string): { header: string[]; rows
 }
 
 export function TablePack({ code, lang }: BlockProps) {
+  const box = useReach<HTMLDivElement>('The table');
   let t: ReturnType<typeof parseTable>;
   try { t = parseTable(code, lang === 'table' ? 'table' : 'csv'); } catch (e) { return createElement(AsCode, { code, why: 'This table could not be drawn: ' + (e as Error).message }); }
   return createElement('figure', { className: 'as-block as-block-table' },
-    createElement('div', { className: 'as-block-scroll' },
+    createElement('div', { className: 'as-block-scroll', ref: box },
       createElement('table', null,
         createElement('thead', null, createElement('tr', null, ...t.header.map((h, i) => createElement('th', { key: i, scope: 'col' }, h)))),
         createElement('tbody', null, ...t.rows.map((r, i) => createElement('tr', { key: i }, ...r.map((c, j) => createElement('td', { key: j }, c))))))),

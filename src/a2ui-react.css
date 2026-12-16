@@ -120,6 +120,9 @@
 .bma-table-tools { display: flex; flex-wrap: wrap; gap: var(--bma-space-s); align-items: center; font-size: var(--bma-font-s); color: var(--bma-color-ink-muted); }
 .bma-table-tools input { font: inherit; min-height: 32px; box-sizing: border-box; padding: 6px 10px; border: 1px solid var(--bma-color-line); border-radius: var(--bma-radius); background: var(--bma-color-field); color: var(--bma-color-ink); }
 .bma-table-tools .bma-btn { min-height: 28px; }
+/* a view's source status (<rows>Status): offline, stale, failed or cut, in words, beside the rows */
+.as-source-status { margin: 4px 0; padding: 2px 0 2px 8px; border-left: 2px solid var(--bma-status-color, var(--bma-color-line)); font-size: var(--bma-font-s); color: var(--bma-color-ink-muted); }
+.as-source-status.warn { --bma-status-color: var(--bma-color-warning); color: var(--bma-color-ink); }
 
 /* charts */
 .bma-chart { display: grid; gap: var(--bma-space-s); }

@@ -18,9 +18,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import { chromeSkip } from '../tools/chrome.mjs';
 
-const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const skip = existsSync(CHROME) ? false : 'no Chrome at ' + CHROME;
+// without Chrome: skipped with a NOT CHECKED reason, and a failing test where the run requires Chrome (tools/chrome.mjs)
+const { chrome: CHROME, skip, required: chromeMissing } = chromeSkip('geo-fit');
+if (chromeMissing) test('Chrome is here, since this run requires it (REQUIRE_CHROME or CI)', () => assert.fail('no Chrome at ' + CHROME + '; set CHROME=<path to Chrome>'));
 const root = fileURLToPath(new URL('..', import.meta.url));
 
 const FIT_READY = `document.querySelectorAll('.as-geo-window:not([hidden])').length >= 6 && !!document.querySelector('.as-geomap')`;

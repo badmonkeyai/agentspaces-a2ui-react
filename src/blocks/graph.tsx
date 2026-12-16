@@ -7,6 +7,7 @@
 // and its edges as a list for a screen reader. At most 2,000 nodes; a source that does not read draws as code.
 import { createElement } from 'react';
 import { AsCode, BlockError, type BlockProps } from './registry';
+import { useReach } from './reach';
 
 export interface GNode { id: string; label: string }
 export interface GEdge { from: string; to: string; label: string }
@@ -63,6 +64,7 @@ export function columns(nodes: readonly GNode[], edges: readonly GEdge[]): Map<s
 const W = 140, H = 32, GX = 48, GY = 14;
 
 export function GraphPack({ code, lang }: BlockProps) {
+  const box = useReach<HTMLDivElement>('The graph');
   let g: { nodes: GNode[]; edges: GEdge[] };
   try { g = parseGraph(code, lang === 'graph' ? 'graph' : 'deps'); } catch (e) { return createElement(AsCode, { code, why: 'This graph could not be drawn: ' + (e as Error).message }); }
   const cols = columns(g.nodes, g.edges);
@@ -73,7 +75,7 @@ export function GraphPack({ code, lang }: BlockProps) {
   const width = (Math.max(0, ...byCol.keys()) + 1) * (W + GX) - GX + 4;
   const height = Math.max(1, ...[...byCol.values()].map(v => v.length)) * (H + GY) - GY + 4;
   return createElement('figure', { className: 'as-block as-block-graph' },
-    createElement('div', { className: 'as-block-scroll' },
+    createElement('div', { className: 'as-block-scroll', ref: box },
       createElement('svg', { viewBox: `-2 -2 ${width} ${height}`, width, height, role: 'img', 'aria-label': `A graph of ${g.nodes.length} nodes and ${g.edges.length} edges; the edges follow as a list` },
         createElement('defs', null, createElement('marker', { id: 'as-arrow', viewBox: '0 0 8 8', refX: 8, refY: 4, markerWidth: 6, markerHeight: 6, orient: 'auto-start-reverse' },
           createElement('path', { d: 'M0,0 L8,4 L0,8 z', className: 'as-block-arrow' }))),

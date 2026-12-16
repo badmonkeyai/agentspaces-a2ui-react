@@ -22,7 +22,7 @@ export const VECTORS = [
   '```html\n<script>window.__xss=1</script>\n```', '`<img src=x onerror=window.__xss=1>`', '[x]: javascript:window.__xss=1\n\n[link][x]', '<https://example.com/"onmouseover="window.__xss=1>',
   '<x onclick=window.__xss=1>click</x>', '<script>window.__xss=1</script>', '<IMG SRC=JaVaScRiPt:window.__xss=1>', '<img src="x" onerror\n="window.__xss=1">',
 ];
-const FORMULAS = ['=1+1', '=HYPERLINK("http://x","y")', '+SUM(A1)', '-2+3', '@SUM(A1)', '\t=1', '\r=1', '=cmd|\' /C calc\'!A0', '+1', '-1', '@x'];
+const FORMULAS = ['=1+1', '=HYPERLINK("http://x","y")', '+SUM(A1)', '-2+3', '@SUM(A1)', '\t=1', '\r=1', '=cmd|\' /C calc\'!A0', '+1', '-A1', '@x'];
 
 const dangerous = root => [...root.querySelectorAll('*')].filter(el => el.tagName === 'SCRIPT' || el.tagName === 'IFRAME' || el.tagName === 'OBJECT' || el.tagName === 'EMBED'
   || [...el.attributes].some(a => /^on/i.test(a.name) || (/^(href|src|xlink:href|action|formaction|data)$/i.test(a.name) && /^\s*(javascript|vbscript|data:text\/html)/i.test(a.value))));
@@ -79,5 +79,6 @@ test('an export neutralizes every formula cell and keeps numbers as numbers', ()
     assert.ok(cell.startsWith("'"), `${JSON.stringify(f)} -> ${JSON.stringify(cell)}`);
   }
   assert.equal(ui.csvCell(-3), '-3');
+  assert.equal(ui.csvCell('-1'), '-1', 'a number held as text stays a number, as the feed\'s ExportDoor.cell writes it');
   assert.equal(ui.toCsv([{ a: '=1', b: 2, _key: 'k' }]), "a,b\r\n'=1,2\r\n", 'the renderer\'s own fields stay out');
 });

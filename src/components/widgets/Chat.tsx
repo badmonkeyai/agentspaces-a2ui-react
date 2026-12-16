@@ -20,13 +20,18 @@
 // the proof of the visitor's thread; a design that names another writeAction never carries it into an action.
 // ChatInput and Conversation draw through this component (aliases through 0.6.x).
 //
+// A cite whose file is chat:<name> names a document the agent saved in the person's own chat: it draws as a file card with its name, type and size, and Open (Markdown with HTML off, text, CSV as a
+// table, JSON formatted), Download and Copy. When the page keeps chat files (its file source lists them), a Files button
+// opens the chat's Files panel: the person's files, newest first, with the same actions and Delete. A file the page
+// cannot read now says "This file is not available now" with Try again, and the chat goes on.
+//
 // A line with a confirm block (ChatMessage version 3, SPEC §6.1a.7) draws as a request card in its bubble: the
 // question, what it does, the desk and the deadline in the viewer's zone, the approvals so far, a reason box, and a
 // button per verdict the desk offers. A press sends the person's line through the same write, its text the reply in
 // words ("approve K7Q2 within policy") and its answer block naming the request; the feed proves the person, the desk
 // decides. Once the desk writes the decision, every copy of the card shows the outcome and its buttons go.
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
-import { define, useData, useRows, type Ctx } from '../../renderer/implementation';
+import { CHAT_FILE, define, fileSources, useData, useRows, type ChatFile, type Ctx } from '../../renderer/implementation';
 import type { ChatProps } from '../../generated/props';
 import { Markdown } from '../../viz/Markdown';
 import { BlocksContext, type Blocks } from '../../blocks/registry';
@@ -139,6 +144,129 @@ function Thumb({ down }: { down?: boolean }) {
   );
 }
 
+/** A size in words: bytes, KB or MB. */
+export function sizeWords(bytes: number | undefined): string {
+  if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes < 0) return '';
+  if (bytes < 1024) return `${bytes} bytes`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/** The rows of a CSV (RFC 4180: quoted cells may hold commas, line breaks and doubled quotes); text only. */
+export function csvRows(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = []; let cell = ''; let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') quoted = false; else cell += c;
+    } else if (c === '"') quoted = true;
+    else if (c === ',') { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(cell); rows.push(row); row = []; cell = '';
+    } else cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+
+const TYPE_WORDS: Record<string, string> = { md: 'Markdown', txt: 'Text', csv: 'CSV', json: 'JSON' };
+const MEDIA: Record<string, string> = { md: 'text/markdown', txt: 'text/plain', csv: 'text/csv', json: 'application/json' };
+const typeOf = (name: string) => (name.includes('.') ? name.slice(name.lastIndexOf('.') + 1).toLowerCase() : '');
+
+/** A chat file's text as Open draws it: Markdown with HTML off, CSV as a table, JSON formatted, text as it is; nothing runs. */
+function FileBody({ name, text }: { name: string; text: string }) {
+  const t = typeOf(name);
+  if (t === 'md') return <div className="as-chat-file-body"><Markdown markdown={text} copy /></div>;
+  if (t === 'csv') {
+    const [head, ...body] = csvRows(text);
+    return (
+      <div className="as-chat-file-body"><table className="bma-table">
+        {head ? <thead><tr>{head.map((h, k) => <th key={k}>{h}</th>)}</tr></thead> : null}
+        <tbody>{body.slice(0, 500).map((r, k) => <tr key={k}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody>
+      </table></div>
+    );
+  }
+  if (t === 'json') {
+    let pretty = text;
+    try { pretty = JSON.stringify(JSON.parse(text), null, 2); } catch { /* drawn as it is */ }
+    return <pre className="as-chat-file-body">{pretty}</pre>;
+  }
+  return <pre className="as-chat-file-body">{text}</pre>;
+}
+
+/**
+ * One chat file: its name, type and size, Open, Download and Copy, and Delete in the Files panel. Its text is
+ * read once through the page's file source; a file the page cannot read now says so, with Try again.
+ */
+export function ChatFileCard({ file, ctx, onDelete }: { file: ChatFile; ctx: Ctx; onDelete?: () => void }) {
+  const [text, setText] = useState<string | undefined>(undefined);
+  const [open, setOpen] = useState(false);
+  const [problem, setProblem] = useState('');
+  const [said, setSaid] = useState('');
+  const read = async (): Promise<string | undefined> => {
+    if (text !== undefined) return text;
+    try {
+      const t = await ctx.fileText({ id: CHAT_FILE + file.name, name: file.name, mediaType: MEDIA[typeOf(file.name)] });
+      setText(t); setProblem('');
+      return t;
+    } catch {
+      setProblem('This file is not available now');
+      return undefined;
+    }
+  };
+  const download = async () => {
+    const t = await read();
+    if (t === undefined || typeof URL === 'undefined' || !URL.createObjectURL) return;
+    const url = URL.createObjectURL(new Blob([t], { type: (MEDIA[typeOf(file.name)] ?? 'text/plain') + ';charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = file.name; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const copy = async () => {
+    const t = await read();
+    if (t === undefined) return;
+    try { await navigator.clipboard?.writeText(t); setSaid('Copied'); setTimeout(() => setSaid(''), 2000); } catch { setSaid('Copy is not allowed here'); }
+  };
+  const t = typeOf(file.name);
+  return (
+    <div className="as-chat-file" role="group" aria-label={'File: ' + file.name} data-file={file.name}>
+      <div className="as-chat-file-head">
+        <b className="as-chat-file-name">{file.name}</b>
+        <span className="bma-muted bma-small"> {[TYPE_WORDS[t] ?? t, sizeWords(file.bytes)].filter(Boolean).join(' · ')}</span>
+      </div>
+      <div className="as-chat-file-act">
+        <button type="button" className="bma-btn" aria-expanded={open} onClick={() => { setOpen(o => !o); if (!open) void read(); }}>Open</button>
+        <button type="button" className="bma-btn" onClick={() => { void download(); }}>Download</button>
+        <button type="button" className="bma-btn" onClick={() => { void copy(); }}>Copy</button>
+        {onDelete ? <button type="button" className="bma-btn as-chat-file-delete" onClick={onDelete}>Delete</button> : null}
+        {said ? <span className="bma-muted bma-small" role="status">{said}</span> : null}
+      </div>
+      {problem ? <div className="as-chat-file-problem" role="status">{problem} <button type="button" className="bma-btn" onClick={() => { setProblem(''); void read(); }}>Try again</button></div> : null}
+      {open && text !== undefined ? <FileBody name={file.name} text={text} /> : null}
+    </div>
+  );
+}
+
+/** The Files panel: the person's chat files, newest first, each a card with Delete; read again on each open. */
+function FilesPanel({ ctx, list, remove }: { ctx: Ctx; list: () => Promise<ChatFile[]>; remove?: (name: string) => Promise<boolean> }) {
+  const [files, setFiles] = useState<ChatFile[] | undefined>(undefined);
+  const [problem, setProblem] = useState('');
+  const load = () => { list().then(f => { setFiles(f); setProblem(''); }, () => setProblem('Your files are not available now')); };
+  useEffect(load, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="as-chat-files" role="region" aria-label="Your files">
+      {problem ? <div role="status">{problem} <button type="button" className="bma-btn" onClick={load}>Try again</button></div>
+        : files === undefined ? <div className="bma-muted bma-small" role="status">Reading your files</div>
+        : files.length ? files.map(f => <ChatFileCard key={f.name + (f.saved ?? '')} file={f} ctx={ctx}
+          onDelete={remove ? () => { void remove(f.name).then(gone => { if (gone) setFiles(xs => (xs ?? []).filter(x => x.name !== f.name)); }); } : undefined} />)
+        : <div className="bma-empty">No files yet. Ask the agent to make you a document.</div>}
+    </div>
+  );
+}
+
 /** What a chat takes from its properties; ChatInput and Conversation map theirs onto these. */
 export interface ChatOptions {
   reads?: string; progress?: string; files?: string; key?: string; agent?: string; placeholder?: string;
@@ -215,6 +343,17 @@ export function ChatView({ o, ctx }: { o: ChatOptions; ctx: Ctx }) {
     lastChat = id;
     return () => { draftSetters.delete(id); if (lastChat === id) lastChat = [...draftSetters.keys()].pop() ?? ''; };
   }, [id]);
+  // the page's chat files, when it keeps them; the Files button shows once the person has one or a line cites one
+  const source = fileSources.get(ctx.surfaceId);
+  const [filesOpen, setFilesOpen] = useState(false);
+  const [kept, setKept] = useState(0);
+  const cited = lines.some(l => (Array.isArray(l.cites) ? l.cites : []).some(c => String((c as Cite).file ?? '').startsWith(CHAT_FILE)));
+  useEffect(() => {
+    if (!source?.chatFiles) return;
+    let live = true;
+    source.chatFiles().then(f => { if (live) setKept(f.length); }, () => undefined);
+    return () => { live = false; };
+  }, [source, cited]);
   const fileOf = (fileId: string) => files.find(f => f.id === fileId);
   const nameOf = (fileId: string, fallback?: string) => fileOf(fileId)?.name || fallback || fileId;
   const openFile = (fileId: string) => {
@@ -283,7 +422,14 @@ export function ChatView({ o, ctx }: { o: ChatOptions; ctx: Ctx }) {
   );
   return (
     <div className="as-chat bma-conversation" data-component="Chat" onDragOver={e => { if (o.attach) e.preventDefault(); }} onDrop={onDrop}>
-      {agent ? <div className="bma-muted bma-small as-chat-who">Chat with <b>{agent}</b></div> : null}
+      {agent || (source?.chatFiles && (kept > 0 || cited)) ? (
+        <div className="bma-muted bma-small as-chat-who">
+          {agent ? <>Chat with <b>{agent}</b></> : null}
+          {source?.chatFiles && (kept > 0 || cited) ? <button type="button" className="bma-btn as-chat-files-open" aria-expanded={filesOpen}
+            onClick={() => setFilesOpen(o => !o)}>Files</button> : null}
+        </div>
+      ) : null}
+      {filesOpen && source?.chatFiles ? <FilesPanel ctx={ctx} list={() => source.chatFiles!()} remove={source.removeChatFile ? n => source.removeChatFile!(n) : undefined} /> : null}
       <div className="log" ref={log} role="log" aria-live="polite" aria-label={agent ? `Chat with ${agent}` : 'Chat'}>
         {lines.length ? lines.map((l, i) => {
           const lineId = String(l.id ?? '');
@@ -319,7 +465,10 @@ export function ChatView({ o, ctx }: { o: ChatOptions; ctx: Ctx }) {
                 {request ? <ConfirmCard c={request} done={answered.get(id + '/' + request.invocationId)} onAnswer={answer} />
                   : <div className="text">{markdown ? <BlocksContext.Provider value={blocks}><Markdown markdown={String(l.text ?? '')} copy /></BlocksContext.Provider> : <PlainText text={String(l.text ?? '')} />}</div>}
                 {attachments.length ? <div className="as-chat-chips">{attachments.map(a => chip(a, nameOf(a), 'attachment'))}</div> : null}
-                {cites.length ? <div className="as-chat-chips"><span className="bma-muted bma-small">Sources:</span> {cites.map(c => chip(String(c.file ?? ''), c.name || nameOf(String(c.file ?? ''), c.path), 'cite'))}</div> : null}
+                {cites.some(c => String(c.file ?? '').startsWith(CHAT_FILE)) ? <div className="as-chat-saved">{cites.filter(c => String(c.file ?? '').startsWith(CHAT_FILE))
+                  .map(c => { const name = String(c.file).slice(CHAT_FILE.length); return <ChatFileCard key={name} file={{ name }} ctx={ctx} />; })}</div> : null}
+                {cites.some(c => !String(c.file ?? '').startsWith(CHAT_FILE)) ? <div className="as-chat-chips"><span className="bma-muted bma-small">Sources:</span> {cites.filter(c => !String(c.file ?? '').startsWith(CHAT_FILE))
+                  .map(c => chip(String(c.file ?? ''), c.name || nameOf(String(c.file ?? ''), c.path), 'cite'))}</div> : null}
                 {kind === 'agent' && extras.length ? <div className="as-chat-extras">{extras.map((x, k) => <span key={k}>{x(l, ctx)}</span>)}</div> : null}
                 {kind === 'agent' && (controls.size || o.select) ? (
                   <div className="as-chat-controls">

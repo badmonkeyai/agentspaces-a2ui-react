@@ -12,7 +12,7 @@ export { Surfaces, withAgentCalls, AGENT_FUNCTION_TIMEOUT_MS, type SurfacesProps
 export { appendEnvelope, SUPERSEDED } from './renderer/envelopes';
 export { catalogs, declares, runsInRenderer, registerComponents, registerAlias, registerFunctions, catalogFromDocument, BASIC_ID } from './renderer/catalogs';
 export { createFunctionImplementation, type FunctionImplementation } from '@a2ui/web_core/v1_0';
-export { define, useData, usePaths, useRows, useArrived, fmt, FaultContext, bindScope, uploaders, fileSources, agentFunctions, PAGE_PATH, pageGet, pageSet, pageSubscribe, resetPageState, type Ctx, type ComponentProps, type Implementation, type UploadOptions, type UploadAnswer, type FileRef, type FileSource } from './renderer/implementation';
+export { define, useData, usePaths, useRows, useArrived, fmt, FaultContext, bindScope, uploaders, fileSources, agentFunctions, PAGE_PATH, pageGet, pageSet, pageSubscribe, resetPageState, type Ctx, type ComponentProps, type Implementation, type UploadOptions, type UploadAnswer, type FileRef, type FileSource, type ChatFile, CHAT_FILE } from './renderer/implementation';
 export { LookAndFeelProvider, useLook } from './look/provider';
 export { cssVariables, stylesheet, modeTokens, withAlpha, sheens, isDarkSurface, SHEEN, DEFAULT_LOOK } from './look/css';
 export { BUILT_IN_LOOKS, builtInLook, hasDarkMode } from './look/themes';
@@ -28,7 +28,7 @@ export { chatWhen, chatTime, chatOrder, chatThread, chatDigest, chatSecret, SECR
 export { attachToChat, onAttach, previewPath } from './chat/links';
 export { sizeText, accepts, refusalOf, dropFiles, treeRows, badgesOf, parseCsv, pathOf, type FileRow, type DropState, type DropOptions, type TreeNode, type Seen } from './files/files';
 export { ChatView, PAGE_WRITE, registerChatExtra, askChat, scopedThread, type ChatOptions, type ChatExtra } from './components/widgets/Chat';
-export { conversations, conversationOf, newConversationId, type ConversationItem } from './components/widgets/ConversationList';
+export { conversations, conversationOf, newConversationId, registerConversationMark, type ConversationItem, type ConversationMark } from './components/widgets/ConversationList';
 export { chipsOf, suggestionsPath, MAX_CHIPS, CHIP_TEXT, CHIP_LABEL, type Chip } from './chat/followups';
 export { featureOf, styleOf, kindMatches, kindOf, featureLayers, freshFeatures, labelsSpecOf, featuresState, lookOf, positionsOf, featureBounds, anchorOf, clusterPoints, pointsOf, fold, searchFeatures, cardFields, ageOf, valueText, geoState, byId, capped, viewKey, legendKey, legendToggleOf, LEGEND_TOGGLE_MAX, LEGEND_TOGGLE_LABEL, areaOf, inArea, watchRows, sortOf, hexesSpecOf, propertyLine, staleText, watchboxDone, isWatchboxDone, watchboxDoneText, fitPadding, timeSpan, sliderGrid, inWindow, TIME_WINDOWS, MAX_PICKED, pickSpecOf, cleanPicks, keysOf, pickHue, pickKeyOf, applyPicks, pickedWords, type PickSpec, type PickView, type WatchArea, type WatchboxDone, type MapInsets, type Feature, type FeatureKindRow, type FeatureLayer, type FeatureLayerSpec, type HexesSpec, type FeaturesState, type Cluster, type PointItem, type SearchHit, type Style } from './viz/features';
 export { usePicks, type Picks } from './viz/pick';
@@ -65,9 +65,11 @@ export { useUrlState, readFragment, writeFragment, encodeValue, decodeValue, res
 export { useWidth, useNarrowerThan } from './frame/size';
 export { CLIENT_FUNCTIONS, CLIENT_FUNCTION_NAMES, CLIENT_FUNCTIONS_CATALOG, SEQUENCE_MAX, WRITABLE, setPageHost, exporters, filterAdmits, toCsv, csvCell, download, chartPng, type PageHost, type OverlaySpec, type Exporter, type ClientFunctionName } from './renderer/functions';
 export { useFilters, useFilteredRows, filtersOn, admits, admitsValue, filtering, type Filters } from './viz/crossfilter';
-export { FieldInput, FIELD_TYPES, fieldOf, fieldsFromSchema, schemaPath, visible, checkField, checkAll, storedFile, type Field, type FieldType, type Option, type StoredFile } from './viz/fields';
+export { FieldInput, FIELD_TYPES, instantOfLocal, localOfInstant, fieldOf, fieldsFromSchema, schemaPath, visible, checkField, checkAll, storedFile, type Field, type FieldType, type Option, type StoredFile } from './viz/fields';
 // what came of a component's action, as its host writes it at /form/<id>/_outcome; figures grouped by the locale
 export { outcomeOf, outcomeLine, outcomePath, useOutcome, type Outcome, type OutcomeState } from './viz/outcome';
+// how a view's source stands, as its host writes it beside the rows at <rows>Status (offline, stale and how old, failed)
+export { SourceNote, statusWords, statusPathOf, ago, type SourceStatus } from './viz/status';
 export { figure } from './viz/figures';
 export { ExportControls } from './viz/ExportControls';
 export { foldRows } from './components/viz/Stat';

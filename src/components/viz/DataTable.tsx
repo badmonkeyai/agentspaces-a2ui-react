@@ -31,6 +31,11 @@
 // any is picked, a toolbar says how many and offers each bulk action as a button, which dispatches the action once with
 // {keys, submission} (at most BULK_MAX keys, and an id for the press) and clears the picks. Each change is said in the
 // table's polite live region; a key that leaves the rows leaves the picks.
+// Server paging: with pageInfo (the binding's page its host writes beside the rows, {after, more, total, afterPath}) and
+// an afterPath under /_page/ (its own, else pageInfo's), the rows are one page of many: Next writes the page's after
+// cursor to afterPath, so the host reads the next page, and Back the cursor of the page before (keysets go forward only,
+// so the table keeps the cursors it used); a change of the page filters, or of the value at afterPath, starts again at the
+// first page. How the rows' source stands (<rows>Status: offline, stale and how old, failed) shows under the tools.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { define, fmt, useArrived, useData } from '../../renderer/implementation';
 import { figure } from '../../viz/figures';
@@ -44,6 +49,7 @@ import { guessSpec } from '../../viz/visualize';
 import { VisualizeView } from './Visualize';
 import { useFilteredRows } from '../../viz/crossfilter';
 import { ExportControls } from '../../viz/ExportControls';
+import { SourceNote } from '../../viz/status';
 
 const ROW_H = 28, VIEW_H = 360, OVERSCAN = 6;
 /** The most items of a list a cell shows before "+N", and the length of text that makes a column a long one. */
@@ -71,6 +77,33 @@ export const DataTable = define<DataTableProps>('DataTable', ({ props, ctx }) =>
   const [scrollTop, setScrollTop] = useState(0);
   const body = useRef<HTMLDivElement>(null);
   const pageSize = props.pageSize && props.pageSize > 0 ? props.pageSize : 0;   // 0: no paging, the window alone bounds the DOM
+  // server paging: the host's page of the rows, and where the table asks for another
+  const pageInfoAt = typeof props.pageInfo === 'string' && props.pageInfo.startsWith('/') ? props.pageInfo : undefined;
+  const info = useData<{ after?: unknown; more?: unknown; total?: unknown; afterPath?: unknown }>(ctx, pageInfoAt);
+  const afterAt = typeof props.afterPath === 'string' && props.afterPath.startsWith('/_page/') ? props.afterPath
+    : typeof info?.afterPath === 'string' && info.afterPath.startsWith('/_page/') ? info.afterPath : undefined;
+  const server = !!pageInfoAt && !!afterAt;
+  const asked = useData<unknown>(ctx, server ? afterAt : undefined);
+  // the cursors of the pages before the one shown, oldest first: page n was asked with cursors[n - 1]
+  const [cursors, setCursors] = useState<string[]>(() => (typeof asked === 'string' && asked ? [asked] : []));
+  const askPage = (list: string[]) => { setCursors(list); setPage(0); ctx.set(afterAt!, list.length ? list[list.length - 1] : undefined); };
+  const nextCursor = typeof info?.after === 'string' && info.after ? info.after : undefined;
+  const more = server && info?.more === true && !!nextCursor;
+  const total = typeof info?.total === 'number' && info.total >= 0 ? info.total : undefined;
+  // the value at afterPath cleared or changed elsewhere (a reload, another view): the table follows it
+  useEffect(() => {
+    if (!server) return;
+    const now = typeof asked === 'string' && asked ? asked : undefined;
+    if ((now ?? '') !== (cursors[cursors.length - 1] ?? '')) setCursors(now ? [now] : []);
+  }, [server, asked]); // eslint-disable-line react-hooks/exhaustive-deps
+  // a change of the page's filters asks the first page again
+  const filtersNow = JSON.stringify(useData<unknown>(ctx, server ? '/_page/filters' : undefined) ?? null);
+  const filtersBefore = useRef(filtersNow);
+  useEffect(() => {
+    if (filtersBefore.current === filtersNow) return;
+    filtersBefore.current = filtersNow;
+    if (server && cursors.length) askPage([]);
+  }, [filtersNow]); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = useMemo(() => {
     let out = rows;
     if (filter) { const f = filter.toLowerCase(); out = out.filter(r => columns.some(c => String(r[c.key] ?? '').toLowerCase().includes(f))); }
@@ -86,12 +119,15 @@ export const DataTable = define<DataTableProps>('DataTable', ({ props, ctx }) =>
     }
     return out;
   }, [rows, filter, sort, columns]);
-  const paged = pageSize ? shown.slice(page * pageSize, (page + 1) * pageSize) : shown;
+  const paged = pageSize && !server ? shown.slice(page * pageSize, (page + 1) * pageSize) : shown;
   const virtual = paged.length * ROW_H > VIEW_H;
   const first = virtual ? Math.max(0, Math.floor(scrollTop / ROW_H) - OVERSCAN) : 0;
   const last = virtual ? Math.min(paged.length, Math.ceil((scrollTop + VIEW_H) / ROW_H) + OVERSCAN) : paged.length;
   const window = paged.slice(first, last);
-  const pages = pageSize ? Math.max(1, Math.ceil(shown.length / pageSize)) : 1;
+  const pages = pageSize && !server ? Math.max(1, Math.ceil(shown.length / pageSize)) : 1;
+  const serverSize = pageSize || all.length || 1;
+  const serverPages = total !== undefined ? Math.max(1, Math.ceil(total / serverSize)) : undefined;
+  const firstRow = cursors.length * serverSize;
   const isNum = (c: { key: string; format?: string }) => c.format === 'number' || (paged[0] && typeof paged[0][c.key] === 'number');
   // a column whose text runs long in a row on the page keeps a reading width (as-long)
   const long = new Set(columns.filter(c => !isNum(c) && paged.some(r => format(r[c.key], c.format).length >= LONG_TEXT)).map(c => c.key));
@@ -269,12 +305,15 @@ export const DataTable = define<DataTableProps>('DataTable', ({ props, ctx }) =>
     <div className="bma-datatable" data-component="DataTable" data-virtual={virtual ? 'yes' : 'no'}>
       <div className="bma-table-tools">
         {props.filter !== false ? <input type="search" placeholder="Filter" aria-label="filter rows" value={filter} onChange={e => { setFilter(e.target.value); setPage(0); }} /> : null}
-        <span className="bma-muted bma-small">{shown.length === all.length ? `${all.length} ${noun(all.length)}` : `${shown.length} of ${all.length} ${noun(all.length)}`}</span>
+        <span className="bma-muted bma-small">{server && total !== undefined && shown.length === all.length ? (all.length ? `${firstRow + 1}–${firstRow + all.length} of ${total} ${noun(total)}` : `0 of ${total} ${noun(total)}`)
+          : shown.length === all.length ? `${all.length} ${noun(all.length)}` : `${shown.length} of ${all.length} ${noun(all.length)}`}</span>
         <ExportControls ctx={ctx} binding={props.rows} formats={props.export} />
         {guessed ? <button type="button" className="bma-btn" onClick={() => setCharted(true)} title={`a ${guessed.mark} chart of ${guessed.y.join(', ')} by ${guessed.x}`}>Chart this</button> : null}
         {sel && picked.length ? <button type="button" className="bma-btn as-pick-clear" onClick={() => { picks.set([], 'The picks were cleared; the map shows every layer.'); anchor.current = undefined; }}>Clear ({picked.length})</button> : null}
+        {server && (cursors.length || more) ? <span className="bma-small as-server-pager"><button type="button" className="bma-btn" aria-label="Previous page" disabled={!cursors.length} onClick={() => askPage(cursors.slice(0, -1))}>‹</button> page {cursors.length + 1}{serverPages ? ` of ${serverPages}` : ''} <button type="button" className="bma-btn" aria-label="Next page" disabled={!more} onClick={() => askPage([...cursors, nextCursor!])}>›</button></span> : null}
         {pageSize && pages > 1 ? <span className="bma-small"><button type="button" className="bma-btn" disabled={page === 0} onClick={() => setPage(p => p - 1)}>‹</button> page {page + 1} of {pages} <button type="button" className="bma-btn" disabled={page >= pages - 1} onClick={() => setPage(p => p + 1)}>›</button></span> : null}
       </div>
+      <SourceNote ctx={ctx} rows={props.rows} />
       {bulkOn && chosen.length ? (
         <div className="as-bulk-bar" role="toolbar" aria-label="Bulk actions">
           <span className="as-bulk-count">{counted(chosen.length).slice(0, -1)}</span>

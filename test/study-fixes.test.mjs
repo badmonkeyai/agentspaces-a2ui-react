@@ -179,3 +179,18 @@ test('finding 12: a form\'s required mark sits beside its label, and a bottom ba
   assert.match(css, /\.as-nav-bottom-bar \.as-nav-item \{ white-space: normal; \}/);
   assert.match(css, /\.as-nav-rail \.as-nav-label \{[^}]*-webkit-line-clamp: 2/);
 });
+
+// Found by the survey-suite FIT of the study fixes (2026-12-15): a datetime field sent the browser's local
+// "2026-12-18T10:00", with no zone, which is no RFC 3339 date-time (D20's value rule); the records provider's index could
+// not read it, so the new claim sorted last and never showed among the newest. The field now writes the instant in UTC and
+// shows it in the viewer's time zone.
+test('a datetime field writes an RFC 3339 instant in UTC and shows it in local time', async () => {
+  assert.equal(typeof ui.instantOfLocal, 'function', 'the field converts its local value to an instant');
+  const local = '2026-12-18T10:00';
+  const instant = ui.instantOfLocal(local);
+  assert.match(instant, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
+  assert.equal(new Date(instant).getTime(), new Date(local).getTime());
+  assert.equal(ui.localOfInstant(instant), local, 'shown back in the viewer\'s time zone');
+  assert.equal(ui.instantOfLocal(''), '');
+  assert.equal(ui.localOfInstant('2026-11-02T17:05'), '2026-11-02T17:05', 'a value with no zone is shown as it is');
+});

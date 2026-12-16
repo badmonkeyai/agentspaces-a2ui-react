@@ -15,9 +15,9 @@ import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
+import { chromeOrExit } from './chrome.mjs';
 
-const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-if (!existsSync(CHROME)) { console.log('gallery-axe: skipped (no Chrome at ' + CHROME + ')'); process.exit(0); }
+const CHROME = chromeOrExit('gallery-axe');   // without Chrome: NOT CHECKED, or a failure where the run requires it (tools/chrome.mjs)
 const AXE = readFileSync(new URL('../node_modules/axe-core/axe.min.js', import.meta.url), 'utf8');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
 const server = createServer((req, res) => {
@@ -92,6 +92,8 @@ try {
         await evaluate(`document.querySelector('input.as-bulk-box')?.click()`);
         await new Promise(r => setTimeout(r, 200));
         if (!(await evaluate(`Boolean(document.querySelector('.as-bulk-bar'))`))) { errors.push(`layouts ${nav} cases: the bulk bar did not show`); }
+        // Phase B part 3: the case list is a server page whose source is offline, so its pager and its status line are checked
+        if (!(await evaluate(`Boolean(document.querySelector('.as-server-pager') && document.querySelector('[data-component="DataTable"] .as-source-status'))`))) errors.push(`layouts ${nav} cases: the server pager or the source status did not show`);
       }
       if (extra === 'app=grid' && !(await evaluate(`Boolean(document.querySelector('[data-app-layout]:not([hidden]) .as-grid'))`))) errors.push(`layouts ${nav} ${page}: the app grid did not show`);
       await new Promise(r => setTimeout(r, 600));

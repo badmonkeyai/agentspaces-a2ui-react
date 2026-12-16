@@ -64,7 +64,7 @@ npx esbuild page.js --bundle --format=esm --splitting --outdir=out --external:ma
 - The frame of a page: `TitleBar`, `Menu` and `Split` (the WAI-ARIA Menu Button, Menu and Window Splitter patterns), `Pages` for a Publish's `navigation` and `layout`, and `CommandPalette` on Ctrl or Cmd and K.
 - The application components: `Chat` (progress, safe Markdown answers, attachment and citation chips, retry, stop, feedback), `FileTree` (the WAI-ARIA Tree View keyboard, badges, upload, a context menu) and `FilePreview` (text, Markdown, CSV, PNG, JPEG, and PDF in a sandboxed frame).
 - The geospatial components of `agentspaces-geo`: `GeoMap` (GeoFeature layers coloured by kind and severity, clusters, a selection, a view kept per app, a time slider, N and Shift+N to step through the features from the keyboard, and a draw control that sends a named circle or polygon as an action), `FeatureCard`, `FeatureSearch`, `Watchbox` and `LayerMenu`. They load on first use (`loadGeo`). A basemap is a name, and a host adds names with `registerBasemap`.
-- `<agentspaces-split>` and `<agentspaces-tree>` in `./elements`, the look and feel as CSS variables, and `Gallery`, every golden surface with its code.
+- `<agentspaces-split>` and `<agentspaces-tree>` in `./elements`, the look and feel as CSS variables with the built-in looks (`BUILT_IN_LOOKS`: the default, Light, Metal and Clean, each passing the palette checks and `textContrast`), and `Gallery`, every golden surface with its code.
 
 ## Add it to your build
 

@@ -9,13 +9,16 @@
 // moveAction runs with {id, start, end, rev}, keeping its time of day and its length. Times are stored in UTC and shown
 // in the viewer's zone; a date field (YYYY-MM-DD) carries no zone and stays on its day. Each category takes the look's
 // categorical hue in order, named in a legend. Below 640 px of its own width a calendar with no view set opens as the
-// agenda. Rows the page filters do not admit (filterBy) are left out.
-import { useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
+// agenda. Rows the page filters do not admit (filterBy) are left out. With rangePath, the calendar writes the range it
+// shows there, {start, end} (visibleRange), as it opens and as a person moves it, so a binding that reads that page value
+// reads the visible month, not the oldest rows. How the rows' source stands (<rows>Status) shows under the tools.
+import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
 import { define, fmt, useRows } from '../../renderer/implementation';
 import type { CalendarProps } from '../../generated/props';
 import { useLook } from '../../look/provider';
 import { useFilteredRows } from '../../viz/crossfilter';
 import { useWidth } from '../../frame/size';
+import { SourceNote } from '../../viz/status';
 
 type Row = Record<string, unknown>;
 type View = 'month' | 'week' | 'day' | 'agenda';
@@ -33,6 +36,27 @@ export function instantOf(v: unknown): Date | undefined {
 }
 const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 const startOfWeek = (d: Date) => addDays(d, -((d.getDay() + 6) % 7));   // Monday first
+/** The days an agenda reads ahead of its first day. */
+export const AGENDA_DAYS = 90;
+
+/** The weeks a month view draws: Monday first, five, or six when the sixth starts in the month. */
+function monthWeeks(cursor: Date): Date[][] {
+  const start = startOfWeek(new Date(cursor.getFullYear(), cursor.getMonth(), 1));
+  return Array.from({ length: 6 }, (_, w) => Array.from({ length: 7 }, (_, d) => addDays(start, w * 7 + d))).filter((wk, w) => w < 5 || wk[0].getMonth() === cursor.getMonth());
+}
+
+/**
+ * The range a view shows, {start, end}: the first visible day's start and the last visible day's end in the viewer's zone,
+ * as RFC 3339 instants in UTC (a date field compares by the date of each). The month's whole grid, the week, the day, or
+ * the agenda's first day and the AGENDA_DAYS after it.
+ */
+export function visibleRange(view: View, cursor: Date): { start: string; end: string } {
+  const day = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate());
+  const weeks = view === 'month' ? monthWeeks(cursor) : undefined;
+  const first = weeks ? weeks[0][0] : view === 'week' ? startOfWeek(day) : day;
+  const last = weeks ? weeks[weeks.length - 1][6] : addDays(first, view === 'week' ? 6 : view === 'day' ? 0 : AGENDA_DAYS);
+  return { start: first.toISOString(), end: new Date(addDays(last, 1).getTime() - 1).toISOString() };
+}
 
 /** An event moved to another day: a date field stays a date, a time keeps its time of day and its length, back in UTC. */
 export function movedTo(start: unknown, end: unknown, day: string): { start: string; end?: string } {
@@ -61,6 +85,10 @@ export const Calendar = define<CalendarProps>('Calendar', ({ props, ctx }) => {
   const [picked, setPicked] = useState<string>('');
   const [moveTo, setMoveTo] = useState('');
   const [said, setSaid] = useState('');
+  // rangePath: the range shown, written as a page value whenever it changes, so the binding that reads it follows
+  const range = visibleRange(shownView, cursor);
+  const rangePath = typeof props.rangePath === 'string' && props.rangePath.startsWith('/_page/') ? props.rangePath : '';
+  useEffect(() => { if (rangePath) ctx.set(rangePath, range); }, [rangePath, range.start, range.end]); // eslint-disable-line react-hooks/exhaustive-deps
   const cells = useRef(new Map<string, HTMLElement | null>());
   const idOf = (r: Row) => String(r?.[props.idField || '_key'] ?? r?.id ?? '');
   const categories = useMemo(() => [...new Set(rows.map(r => (props.categoryField ? String(r?.[props.categoryField] ?? '') : '')).filter(Boolean))], [rows, props.categoryField]);
@@ -113,9 +141,7 @@ export const Calendar = define<CalendarProps>('Calendar', ({ props, ctx }) => {
   const today = dayKey(new Date());
   let body;
   if (shownView === 'month') {
-    const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
-    const start = startOfWeek(first);
-    const weeks = Array.from({ length: 6 }, (_, w) => Array.from({ length: 7 }, (_, d) => addDays(start, w * 7 + d))).filter((wk, w) => w < 5 || wk[0].getMonth() === cursor.getMonth());
+    const weeks = monthWeeks(cursor);
     const focusKey = dayKey(cursor);
     body = (
       <table role="grid" className="as-cal-month" aria-label={monthName}>
@@ -124,9 +150,10 @@ export const Calendar = define<CalendarProps>('Calendar', ({ props, ctx }) => {
           const k = dayKey(d); const list = byDay.get(k) ?? [];
           return (
             <td key={k} role="gridcell" ref={el => { cells.current.set(k, el); }} tabIndex={k === focusKey ? 0 : -1} aria-selected={k === focusKey}
-              aria-label={`${d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}, ${list.length ? list.length + ' event' + (list.length > 1 ? 's' : '') : 'no event'}`}
               className={'as-cal-day' + (d.getMonth() !== cursor.getMonth() ? ' other' : '') + (k === today ? ' today' : '')}
               onKeyDown={e => onCellKey(e, d)} onClick={() => setCursor(d)} onDragOver={e => e.preventDefault()} onDrop={e => onDrop(e, k)}>
+              {/* the cell is named by its content (axe label-content-name-mismatch): the date and count said, then the events shown */}
+              <span className="as-cal-name as-visually-hidden">{`${d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}, ${list.length ? list.length + ' event' + (list.length > 1 ? 's' : '') : 'no event'}`}</span>
               <span className="as-cal-num" aria-hidden="true">{d.getDate()}</span>
               {list.slice(0, 3).map(event)}{list.length > 3 ? <span className="bma-small bma-muted">+{list.length - 3} more</span> : null}
             </td>
@@ -164,6 +191,7 @@ export const Calendar = define<CalendarProps>('Calendar', ({ props, ctx }) => {
         </span>
         <span role="group" aria-label="View" className="as-cal-views">{VIEWS.map(v => <button key={v} type="button" className="bma-btn" aria-pressed={v === shownView} onClick={() => setView(v)}>{v[0].toUpperCase() + v.slice(1)}</button>)}</span>
       </div>
+      <SourceNote ctx={ctx} rows={props.rows} />
       {pickedRow && props.moveAction ? (
         <div className="as-cal-move" role="group" aria-label="Move the selected event">
           <span>{fmt(pickedRow[props.titleField])}</span>

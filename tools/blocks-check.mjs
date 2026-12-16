@@ -17,9 +17,9 @@ import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { noElk } from './no-elk.mjs';
+import { chromeOrExit } from './chrome.mjs';
 
-const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-if (!existsSync(CHROME)) { console.log('blocks-check: skipped (no Chrome at ' + CHROME + ')'); process.exit(0); }
+const CHROME = chromeOrExit('blocks-check');   // without Chrome: NOT CHECKED, or a failure where the run requires it (tools/chrome.mjs)
 mkdirSync('dist/blocks-check', { recursive: true });
 writeFileSync('dist/blocks-check/entry.ts', `
 import { mermaidDraw, sanitizeSvg } from '../../src/blocks/mermaid';

@@ -7,6 +7,7 @@
 // bytes it takes; a block past them, one that does not read, or one whose drawing fails draws as code with the reason,
 // so an answer always shows its text. The libraries a renderer needs load the first time a block asks for them.
 import { Component, createContext, createElement, useContext, type ComponentType, type ReactNode } from 'react';
+import { useReach } from './reach';
 
 /** What a block renderer draws: the block's text and its fence language. */
 export interface BlockProps { code: string; lang: string }
@@ -46,9 +47,10 @@ const kib = (n: number) => `${Math.max(1, Math.round(n / 1024))} KiB`;
 
 /** A block that draws as code with a line saying why it is not drawn. */
 export function AsCode({ code, why }: { code: string; why?: string }) {
+  const box = useReach<HTMLPreElement>('Code');
   return createElement('div', { className: 'as-block as-block-code' },
     why ? createElement('p', { className: 'bma-muted bma-small as-block-why', role: 'note' }, why) : null,
-    createElement('pre', null, createElement('code', null, code)));
+    createElement('pre', { ref: box }, createElement('code', null, code)));
 }
 
 class Boundary extends Component<{ code: string; children?: ReactNode }, { failed?: string }> {

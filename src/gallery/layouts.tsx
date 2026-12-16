@@ -8,6 +8,8 @@
 // ?app=grid draws analytics through an app-level grid (the layout of every page without one of its own) in place of its
 // own. The case list's table offers bulk selection, so the check can see its bar. ?look=<id> draws it in a built-in
 // look (light, metal, clean; the default when absent), so the check and the theme screenshots see every theme.
+// The case list is one page of a server-paged binding (its pager) whose source is offline, and the chart's source is
+// stale, so the check sees the pager and the source status lines a feed's <rows>Page and <rows>Status draw.
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { GOLDENS } from '../generated/goldens';
@@ -37,10 +39,28 @@ type Envelope = { updateComponents?: { components: Array<Record<string, unknown>
 const withBulk = (envelopes: readonly unknown[]) => (envelopes as Envelope[]).map(e => (e.updateComponents
   ? { ...e, updateComponents: { ...e.updateComponents, components: e.updateComponents.components.map(c => (c.component === 'DataTable' ? { ...c, bulk: BULK } : c)) } } : e));
 
+/** A feed's page and status of the first component that reads rows: the case list paged and offline, the chart stale. */
+const SERVED: Record<string, { page?: Record<string, unknown>; status: Record<string, unknown> }> = {
+  caseList: { page: { after: 'C-1002', more: true, total: 42, afterPath: '/_page/after' }, status: { offline: true, stale: false, age: 300, asOf: null, error: null, code: null, source: 'offline' } },
+  byPeril: { status: { offline: false, stale: true, age: 5400, asOf: null, error: null, code: null, source: 'stale' } },
+};
+const withServed = (page: string, envelopes: readonly unknown[]) => {
+  const served = SERVED[page];
+  if (!served) return envelopes;
+  const list = envelopes as Envelope[];
+  const rows = list.flatMap(e => e.updateComponents?.components ?? []).find(c => typeof c.rows === 'string')?.rows as string | undefined;
+  const surfaceId = (list.find(e => e.createSurface)?.createSurface as { surfaceId?: string } | undefined)?.surfaceId;
+  if (!rows || !surfaceId) return envelopes;
+  const paged = list.map(e => (served.page && e.updateComponents ? { ...e, updateComponents: { ...e.updateComponents,
+    components: e.updateComponents.components.map(c => (c.rows === rows ? { ...c, pageInfo: rows + 'Page', afterPath: '/_page/after' } : c)) } } : e));
+  return [...paged, ...(served.page ? [{ version: '1.0', updateDataModel: { surfaceId, path: rows + 'Page', value: served.page } }] : []),
+    { version: '1.0', updateDataModel: { surfaceId, path: rows + 'Status', value: served.status } }];
+};
+
 function render(page: string) {
   const g = golden(SURFACES[page] ?? 'Text');
-  const envelopes = g?.envelopes ?? [];
-  return <Surfaces envelopes={page === 'caseList' ? withBulk(envelopes) as typeof envelopes : envelopes} look={LOOK} mode={mode} />;
+  const envelopes = withServed(page, g?.envelopes ?? []);
+  return <Surfaces envelopes={(page === 'caseList' ? withBulk(envelopes) : envelopes) as typeof envelopes} look={LOOK} mode={mode} />;
 }
 
 const ANALYTICS = { kind: 'grid' as const, gap: 'md' as const, areas: [

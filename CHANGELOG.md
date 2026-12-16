@@ -4,6 +4,15 @@ What changed in the open React renderer, newest first.
 
 ## Unreleased: 0.8.0
 
+- **Built-in themes, a gradient finish, and a text contrast check** (2026-12-15). Additive; the default look draws as before.
+  - `BUILT_IN_LOOKS`, `builtInLook(id)` and `hasDarkMode` (`src/look/themes.ts`): the default (Bad Monkey) unchanged and first, then Light (one light mode), Metal (a light and a dark mode in the spirit of Swing's Metal look) and Clean (one light mode: white, one teal accent).
+  - A mode's optional `finish` token, `flat` or `gradient`: `cssVariables` emits `--bma-sheen-control`, `--bma-sheen-accent`, `--bma-sheen-bar` and `--bma-nav-current`, which the stylesheet lays over buttons, table heads and bars. A flat look emits `none` and the old current-page colour. `sheens(tokens)` and `SHEEN` are exported.
+  - `textContrast(color)`: the seventh check, the text pairs of a mode at WCAG 2.2 AA (4.5:1; the status colours 3:1).
+  - `LookAndFeelProvider` sets `color-scheme` from the surface it draws, so a light-only look keeps light native controls under a dark system setting.
+  - A dark mode with no colours (`"dark": {}`, as a console carries a one-mode look) is no dark mode: `modeTokens`, `hasDarkMode` and `validateLook` read the light tokens. Before, such a look threw in dark mode.
+  - `gallery.html` and `layouts.html` take `?look=<id>`; `npm run axe` checks every built-in look in each of its modes, with the gallery at 1440 and 375 px.
+  - `agentspaces-split`: a pane whose content overflows it becomes a named group in the tab order (axe `scrollable-region-focusable`, which the gallery at 375 px showed).
+
 - **Size budgets on every entry and chunk, and a broken image that says so** (2026-12-14). Additive.
   - **Budgets** (`tools/size-budgets.mjs`): every entry, every chunk loaded on first use and the main entry's start-up total (`dist/index.js` with the chunks it imports when it loads) has a goal, its gzipped size on 2026-12-14. A size fails only past 10% over its goal; one over its goal and within the 10% is reported. A chunk with no goal is reported, not failed. `npm run perf` and `test/size-budgets.test.mjs` both judge `dist/size.json`. The goals: main entry 51,300 B, start-up 101,059 B in 16 files, `work` 6,542 B, `elements` 4,522 B, `gallery` 10,757 B, CSS 23,721 B.
   - **`FilePreview`**: a PNG or JPEG the browser cannot load is replaced by a status line that names the file and points to Download (`role="status"`), not a broken image.

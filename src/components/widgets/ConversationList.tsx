@@ -8,15 +8,35 @@
 // title (its first line from a person) and its last activity, newest first, grouped Today and Earlier, with a search
 // box over the titles. Choosing a conversation, or New chat, dispatches the selectAction with {conversation}; the page
 // keeps the choice for the browser tab (sessionStorage) and sends it again when the page opens, so the host follows the
-// page. A conversation chosen before its first line shows as New chat at the top.
+// page. A conversation chosen before its first line shows as New chat at the top. A host's extra may mark a conversation
+// (registerConversationMark): it reads the conversation's rows, oldest first, and names what waits in it, such as a
+// question the agent asked that nobody answered yet; the list draws that word beside the title.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { define, useData, type Ctx } from '../../renderer/implementation';
 import type { ConversationListProps } from '../../generated/props';
 
-/** One conversation as the list draws it. */
-export interface ConversationItem { id: string; title: string; at: number; lines: number }
+/** One conversation as the list draws it; mark is what a registered mark names in it ("waits for you"), if any. */
+export interface ConversationItem { id: string; title: string; at: number; lines: number; mark?: string }
 
-interface Row { key?: unknown; text?: unknown; at?: unknown; from?: { kind?: unknown } }
+interface Row { id?: unknown; key?: unknown; text?: unknown; at?: unknown; inReplyTo?: unknown; from?: { kind?: unknown } }
+
+/** What a host's extra says waits in a conversation, from its rows, oldest first; null for nothing. */
+export type ConversationMark = (rows: readonly Row[]) => string | null | undefined;
+
+const marks: ConversationMark[] = [];
+
+/** Registers a mark the list asks of each conversation (the first that names something wins); returns its removal. */
+export function registerConversationMark(mark: ConversationMark): () => void {
+  marks.push(mark);
+  return () => { const i = marks.indexOf(mark); if (i >= 0) marks.splice(i, 1); };
+}
+
+function markOf(rows: readonly Row[]): string | undefined {
+  for (const m of marks) {
+    try { const w = m(rows); if (w) return String(w); } catch { /* a mark that throws names nothing */ }
+  }
+  return undefined;
+}
 
 const TITLE_MAX = 60;
 
@@ -29,20 +49,29 @@ export function conversationOf(threadKey: string, key: string): string {
 
 /** The conversations of the rows under the key, newest first: each with its first person line as its title. */
 export function conversations(rows: readonly Row[], key: string): ConversationItem[] {
-  const by = new Map<string, { first: number; title: string; at: number; lines: number }>();
+  const by = new Map<string, { first: number; title: string; at: number; lines: number; rows: Row[] }>();
   for (const r of rows) {
     const k = String(r.key ?? '');
     if (key && k !== key && !k.startsWith(key + ':')) continue;
     const id = conversationOf(k, key);
     const at = Date.parse(String(r.at ?? '')) || 0;
-    const c = by.get(id) ?? { first: Number.MAX_SAFE_INTEGER, title: '', at: 0, lines: 0 };
+    const c = by.get(id) ?? { first: Number.MAX_SAFE_INTEGER, title: '', at: 0, lines: 0, rows: [] };
     c.lines += 1;
+    c.rows.push(r);
     c.at = Math.max(c.at, at);
     const text = String(r.text ?? '').replace(/\s+/g, ' ').trim();
     if (r.from?.kind !== 'agent' && text && at < c.first) { c.first = at; c.title = text.length > TITLE_MAX ? text.slice(0, TITLE_MAX - 1) + '…' : text; }
     by.set(id, c);
   }
-  return [...by.entries()].map(([id, c]) => ({ id, title: c.title || 'Conversation', at: c.at, lines: c.lines })).sort((a, b) => b.at - a.at || a.id.localeCompare(b.id));
+  return [...by.entries()].map(([id, c]) => {
+    const item: ConversationItem = { id, title: c.title || 'Conversation', at: c.at, lines: c.lines };
+    if (marks.length) {
+      const ordered = c.rows.map((r, i) => [r, i] as const).sort((x, y) => ((Date.parse(String(x[0].at ?? '')) || 0) - (Date.parse(String(y[0].at ?? '')) || 0)) || x[1] - y[1]).map(x => x[0]);
+      const mark = markOf(ordered);
+      if (mark) item.mark = mark;
+    }
+    return item;
+  }).sort((a, b) => b.at - a.at || a.id.localeCompare(b.id));
 }
 
 /** A new conversation's id: c- and eight hex digits. */
@@ -90,6 +119,7 @@ function ListView({ props, ctx }: { props: ConversationListProps; ctx: Ctx }) {
     <li key={c.id}>
       <button type="button" className={'as-conversation-item' + (c.id === chosen ? ' current' : '')} aria-current={c.id === chosen ? 'true' : undefined} onClick={() => choose(c.id)}>
         <span className="as-conversation-title-text">{c.title}</span>
+        {c.mark ? <span className="bma-badge as-conversation-mark">{c.mark}</span> : null}
         <span className="bma-muted bma-small as-conversation-when">{when(c.at, today)}</span>
       </button>
     </li>

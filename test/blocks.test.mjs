@@ -130,3 +130,28 @@ test('the catalog\'s components draw on their own from their source', async () =
   assert.equal(m.container.querySelectorAll('[data-component="TableBlock"] td').length, 1);
   await m.unmount();
 });
+
+// The gallery's axe run at 375 px (the integration of the 2026-12-15 remix round): the code block's pre and the graph's
+// and table's scroll boxes overflowed with nothing focusable inside (scrollable-region-focusable, serious), once the
+// blocks' examples joined the gallery. A scroll box that overflows is a named group in the tab order, as a split's pane
+// is; one that fits stays out of it. happy-dom lays nothing out, so the boxes' sizes are set here.
+test('a block that scrolls sideways is a named group a keyboard reaches; one that fits is not in the tab order', async () => {
+  const proto = globalThis.HTMLElement.prototype;
+  const saved = ['scrollWidth', 'clientWidth'].map(k => [k, Object.getOwnPropertyDescriptor(proto, k)]);
+  const size = (scroll, client) => { Object.defineProperty(proto, 'scrollWidth', { configurable: true, get() { return scroll; } }); Object.defineProperty(proto, 'clientWidth', { configurable: true, get() { return client; } }); };
+  try {
+    size(900, 300);
+    const text = [fence('js', 'const wide = "' + 'x'.repeat(200) + '";'), fence('deps', 'web -> api\napi -> db\ndb -> backup'), fence('csv', 'a,b,c\n1,2,3')].join('\n\n');
+    const a = await answer(text, ['code', 'deps', 'csv']);
+    const boxes = [a.container.querySelector('.as-code pre'), a.container.querySelector('.as-block-graph .as-block-scroll'), a.container.querySelector('.as-block-table .as-block-scroll')];
+    assert.deepEqual(boxes.map(b => b && [b.getAttribute('tabindex'), b.getAttribute('role'), !!b.getAttribute('aria-label')]),
+      [['0', 'group', true], ['0', 'group', true], ['0', 'group', true]], 'every overflowing scroll box is reachable and named');
+    await a.unmount();
+    size(300, 300);
+    const f = await answer(fence('js', 'const x = 1;'), ['code']);
+    assert.equal(f.container.querySelector('.as-code pre').getAttribute('tabindex'), null, 'a block that fits adds no tab stop');
+    await f.unmount();
+  } finally {
+    saved.forEach(([k, d]) => (d ? Object.defineProperty(proto, k, d) : delete proto[k]));
+  }
+});

@@ -32,10 +32,13 @@ export const DEFAULT_LOOK: LookAndFeel = {
   texture: { fill: 'diagonal' },
 };
 
-/** The tokens of the mode asked for (dark falls back to light when the look has no dark mode). */
+/**
+ * The tokens of the mode asked for (dark falls back to light when the look has no dark mode). A dark mode with no colours
+ * is none: the console's record carries a one-mode look as "dark": {} (the survey-suite FIT of 2026-12-15 threw on it).
+ */
 export function modeTokens(look: LookAndFeel | undefined, mode: 'light' | 'dark'): ModeTokens {
   const l = look ?? DEFAULT_LOOK;
-  return mode === 'dark' && l.dark ? l.dark : l.tokens;
+  return mode === 'dark' && l.dark?.color ? l.dark : l.tokens;
 }
 
 /** A hex colour with an alpha, as rgba(). */

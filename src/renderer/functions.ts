@@ -99,13 +99,17 @@ function needHost(what: string): PageHost {
   return host;
 }
 
+/** A number written as text, such as a decimal's exact text (-12.50): the feed's export reads it the same way. */
+const NUMBER_TEXT = /^-?(?:0|[1-9][0-9]{0,63})(?:\.[0-9]{1,64})?(?:[eE][+-]?[0-9]{1,4})?$/;
+
 /**
  * A spreadsheet cell an export writes: a text that starts as a formula (=, +, -, @, tab, CR) gets a leading ' so a
- * spreadsheet shows it as text; a number stays a number; quoted where it must be.
+ * spreadsheet shows it as text; a number stays a number, and so does a number held as text (a decimal keeps its exact
+ * text), as the feed's export writes it; quoted where it must be.
  */
 export function csvCell(v: unknown): string {
   let s = v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
-  if (typeof v !== 'number' && typeof v !== 'bigint' && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  if (typeof v !== 'number' && typeof v !== 'bigint' && !NUMBER_TEXT.test(s) && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
   return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 

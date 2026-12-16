@@ -145,6 +145,29 @@ test('the search box filters the titles, and an empty list says how to start', a
   await none.unmount();
 });
 
+test('a registered mark names what waits in a conversation beside its title, and goes once a newer line follows', async () => {
+  sessionStorage.clear();
+  // a host's extra: the conversation waits when its newest line is the agent's question (ids starting ask-)
+  const off = ui.registerConversationMark(rows => { const last = rows[rows.length - 1]; return last && last.from?.kind === 'agent' && String(last.id).startsWith('ask-') ? 'waits for you' : null; });
+  try {
+    const asking = [...threads, { id: 'ask-1', key: P + 'c-old', from: { kind: 'agent', name: 'helper' }, text: 'May I?', at: at(0.2, 3) }];
+    const items = ui.conversations(asking, 'agent-x');
+    assert.equal(items.find(c => c.id === 'c-old').mark, 'waits for you');
+    assert.equal(items.find(c => c.id === 'c-new').mark, undefined, 'a conversation with nothing open has no mark');
+    const s = await surface({ id: 'chats', component: 'ConversationList', key: 'agent-x' }, { threads: asking });
+    const marked = [...s.container.querySelectorAll('.as-conversation-item')].filter(b => b.querySelector('.as-conversation-mark'));
+    assert.equal(marked.length, 1);
+    assert.match(marked[0].textContent, /What did we spend in Q3\?waits for you/);
+    // the agent's later line (an answer, or the line saying the wait lapsed) is newest: nothing waits any more
+    await s.unmount();
+    const after = await surface({ id: 'chats', component: 'ConversationList', key: 'agent-x' },
+      { threads: [...asking, { id: 'm-9', key: P + 'c-old', from: { kind: 'agent', name: 'helper' }, text: 'I did not run it.', inReplyTo: 'ask-1', at: at(0.3, 3) }] });
+    assert.equal(after.container.querySelectorAll('.as-conversation-mark').length, 0);
+    await after.unmount();
+  } finally { off(); }
+  assert.equal(ui.conversations([...threads, { id: 'ask-2', key: P + 'c-old', from: { kind: 'agent' }, at: at(0.2, 3) }], 'agent-x').find(c => c.id === 'c-old').mark, undefined, 'removed');
+});
+
 test('a scoped chat draws every row of the chosen conversation as the viewer\'s own', () => {
   const rows = [{ key: P + 'c-1', text: 'mine' }, { key: 'agent-x', text: 'room' }, { key: 'elsewhere', text: 'no' }];
   assert.deepEqual(ui.scopedThread(rows, 'agent-x').map(r => r.text), ['mine', 'room']);

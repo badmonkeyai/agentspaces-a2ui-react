@@ -114,8 +114,8 @@ test('a progress that lapses while working reads "The agent stopped", and Retry 
   await push({ conversations: [question, answer], files: [q3], progress: [{ ...working, state: 'completed' }] });
   assert.equal(container.querySelector('.as-chat-progress[role="status"]'), null, 'no status once answered');
   await press(container, '2 steps');
-  assert.deepEqual([...container.querySelectorAll('.as-chat-progress ol li')].map(li => li.textContent), ['read: read q3-expenses.csv', 'tool: asked the model'],
-    'the steps the agent took stay under the answered line while they stand');
+  assert.deepEqual([...container.querySelectorAll('.line.agent .as-chat-steps ol li')].map(li => li.textContent), ['read: read q3-expenses.csv', 'tool: asked the model'],
+    'the steps the agent took stay, under the answer\'s text, while they stand');
   await unmount();
 });
 
@@ -420,4 +420,48 @@ test('a desk\'s request draws as a card: a press sends the answer once, and the 
   const left = [...p.container.querySelectorAll('.as-chat-confirm')].find(c => c.getAttribute('data-request') === 'inv-8');
   assert.ok(left && !left.classList.contains('as-decided'), 'still pending');
   await p.unmount();
+});
+
+test('a sent line shows at once, reads Sending until the feed carries it back, and never twice (Kismet demo audit, 2026-12-16)', async () => {
+  localStorage.setItem('agentspaces-chat-secret', SA);
+  const { container, push, unmount } = await page({ conversations: [] });
+  const input = container.querySelector('input[aria-label="message"]');
+  await type(input, 'Which device followed me?');
+  await React.act(async () => { container.querySelector('form.send').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+  const texts = () => [...container.querySelectorAll('[role="log"] .line .text')].map(t => t.textContent);
+  assert.deepEqual(texts(), ['Which device followed me?'], 'the line is in the log before the feed answers');
+  assert.ok(container.querySelector('.line.as-chat-outgoing'), 'drawn as on its way');
+  assert.match(container.querySelector('.as-chat-outgoing .as-chat-progress').textContent, /Sending/);
+  assert.equal(container.querySelector('[role="log"] .bma-empty'), null, 'no "No message yet" under a sent line');
+  const back = { id: 'm-9', key: 'main', from: { kind: 'person', name: 'dave' }, text: 'Which device followed me?', inReplyTo: '', at: new Date().toISOString() };
+  await push({ conversations: [back] });
+  assert.deepEqual(texts(), ['Which device followed me?'], 'once the feed carries it, it shows once');
+  assert.equal(container.querySelector('.line.as-chat-outgoing'), null);
+  assert.match(container.querySelector('.as-chat-awaiting .as-chat-progress.as-state-thinking').textContent, /workbench is thinking/, 'thinking, on the agent\'s side, until the agent takes it up');
+  await push({ conversations: [back], progress: [{ id: 'progress-m-9', key: 'main', inReplyTo: 'm-9', agent: 'workbench', state: 'working', steps: [], at: new Date().toISOString() }] });
+  assert.equal(container.querySelector('.as-state-thinking'), null, 'the agent\'s own progress replaces it');
+  assert.equal(container.querySelector('.as-chat-progress').textContent.startsWith('working'), true);
+  await unmount();
+});
+
+test('the same question asked twice shows twice; a suggestion shows at once too', async () => {
+  localStorage.setItem('agentspaces-chat-secret', SA);
+  const asked = { id: 'm-1', key: 'main', from: { kind: 'person', name: 'dave' }, text: 'Hello', inReplyTo: '', at: '2026-11-10T14:00:00Z' };
+  const answer = { id: 'm-2', key: 'main', from: { kind: 'agent', name: 'workbench' }, text: 'Hi.', inReplyTo: 'm-1', at: '2026-11-10T14:00:01Z' };
+  const { container, push, unmount } = await page({ conversations: [asked, answer] },
+    [{ id: 'chat', component: 'Chat', agent: 'workbench', key: 'main', suggestions: ['Hello'] }]);
+  await press(container, 'Hello');
+  const texts = () => [...container.querySelectorAll('[role="log"] .line .text')].map(t => t.textContent);
+  assert.deepEqual(texts(), ['Hello', 'Hi.', 'Hello'], 'the earlier Hello does not stand for the new one');
+  await push({ conversations: [asked, answer, { ...asked, id: 'm-3', at: '2026-11-10T14:00:05Z' }] });
+  assert.deepEqual(texts(), ['Hello', 'Hi.', 'Hello']);
+  assert.equal(container.querySelector('.line.as-chat-outgoing'), null);
+  await unmount();
+});
+
+test('an old unanswered line met at load does not read Thinking', async () => {
+  const old = { id: 'm-1', key: 'main', from: { kind: 'person', name: 'dave' }, text: 'anyone?', inReplyTo: '', at: '2026-11-10T14:00:00Z' };
+  const { container, unmount } = await page({ conversations: [old] });
+  assert.equal(container.querySelector('.as-state-thinking'), null);
+  await unmount();
 });

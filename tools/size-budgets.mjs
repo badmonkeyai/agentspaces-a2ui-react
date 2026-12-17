@@ -3,29 +3,37 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 // The bundle size budgets, gzipped, as dist/size.json measures them (the build writes it). Each goal is the size measured
-// on 2026-12-14, and a size fails only past MARGIN (10%) over its goal. Every entry has one, every chunk an entry loads on
-// first use has one, and the main entry has a start-up total: dist/index.js with every chunk it imports when it loads.
-// A size within its limit and over its goal is reported, not failed. A chunk or entry with no goal is reported, not
-// failed: give it a goal here when it lands. Read by tools/perf-probe.mjs (npm run perf) and test/size-budgets.test.mjs.
+// on 2026-12-16 (srad/a2ui-remix.md §6.8, owner decision 3 for Phase C: each goal is today's measured size, a size fails
+// only past MARGIN (10%) over its goal, and the start-up total has a budget of its own so it cannot creep up; the
+// pre-remix sizes are not restored). Every entry has one, every chunk an entry loads on first use has one, and each script
+// entry has a start-up total: its file with every chunk it imports when it loads (dist/index.js and its 16 static
+// chunks, 17 files). A size within its limit and over its goal is reported, not failed. A chunk or entry with no goal is
+// reported, not failed: give it a goal here when it lands. Read by tools/perf-probe.mjs (npm run perf) and
+// test/size-budgets.test.mjs.
 
 /** How far over its goal a size may grow before it fails. */
 export const MARGIN = 0.10;
 
 /** The goals in bytes, gzipped. */
 export const GOALS = {
-  // gallery and goldens: the golden surfaces, data a gallery loads on first use and never on the start path; 12,222 B on
-  // 2026-12-15 once they took the ten examples kept next to the widgets and blocks catalogs (srad/a2ui-remix.md §10.27)
-  // work: 7,356 B on 2026-12-15 once its Calendar wrote the range it shows (rangePath), its Stepper read the data card's
-  // schema (schemaRef) and its Board and Calendar said how their source stands (Phase B part 3 of the A2UI Remix review)
-  entries: { library: 51300, elements: 4522, gallery: 12222, work: 7356, css: 23721 },
-  // dist/index.js and the chunks it imports when it loads (16 files on 2026-12-14)
-  startup: { library: 101059 },
+  // 2026-12-16 (Phase C decision 3): every goal re-measured. This folds in the ad-hoc raise of the work entry's goal
+  // (7,054 to 7,356 B on 2026-12-15, srad/a2ui-remix.md §10.40, made when Phase B part 3 took it past its limit): 7,356 B
+  // is now its measured goal like every other, and the library (51,300 to 55,632 B), its start-up total (101,059 to
+  // 108,142 B, 17 files), elements and css move to their measured sizes the same way
+  // 2026-12-16 (owner, after Phase D part 3): library, work, css and the two start-up totals re-measured after the renderer
+  // and accessibility fixes (srad/a2ui-remix.md §6.8); the library chunk editor, gone since the work entry builds the
+  // editor once, has no goal
+  entries: { library: 57152, elements: 4716, gallery: 12216, work: 8006, css: 25073 },
+  // each script entry's file and the chunks it imports when it loads (library 17 files, work 1, on 2026-12-16)
+  startup: { library: 109239, work: 8006 },
   chunks: {
     library: {
-      'HeatmapView': 3095, 'shared': 969, 'deprecated-views': 6705, 'diff': 1273, 'goldens': 12222, 'graph-gl': 2018,
-      'layout-views': 3219, 'map-adapter': 6538, 'tree-view': 3245, 'views': 13508,
+      'HeatmapView': 3090, 'shared': 969, 'deprecated-views': 6702, 'diff': 1272, 'goldens': 12216, 'graph-gl': 2018,
+      'layout-views': 3218, 'map-adapter': 6538, 'tree-view': 3245, 'views': 13515,
     },
-    work: { 'work-editor': 1604 },
+    // 2026-12-16 (Phase D part 3, r1 23): the Calendar's week and day slot grid is a chunk loaded on first use (1,515 B
+    // measured when it landed), which keeps the work entry within its limit
+    work: { 'work-editor': 1711, 'work-calendar-slots': 1515 },
   },
 };
 

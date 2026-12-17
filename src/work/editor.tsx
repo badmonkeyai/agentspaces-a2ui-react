@@ -5,29 +5,13 @@
 // The body of agentspaces-work/RichEditor, a chunk of its own: a CommonMark text area with a toolbar (the toolbar
 // pattern: one Tab stop, the arrow keys between its buttons) for headings, bold, italic, code, lists, checklists, links
 // and quotes; a preview through the sanitizing Markdown renderer; and the counts of words and characters, read politely.
-// What it stores is sanitized CommonMark: raw HTML is taken out and a link may only go to http, https, mailto or a page
-// path, so no script, javascript: URL or markup ever reaches the data.
+// What it stores is sanitized CommonMark (../viz/commonmark): raw HTML is taken out and a link may only go to http, https,
+// mailto or a page path, so no script, javascript: URL or markup ever reaches the data.
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useData, type Ctx } from '../renderer/implementation';
 import { Markdown } from '../viz/Markdown';
 import type { RichEditorProps } from '../generated/props';
-
-/** CommonMark with its raw HTML removed (tags, comments) and every link or image destination that is not http(s), mailto or relative neutralized. */
-export function sanitizeCommonMark(text: string): string {
-  let out = text.replace(/<!--[\s\S]*?-->/g, '');
-  // a tag inside a tag comes out first, then the one around it: until nothing that reads as a tag is left
-  for (let i = 0, was = ''; i < 8 && was !== out; i++) { was = out; out = out.replace(/<\/?[A-Za-z][^<>]*>/g, ''); }
-  // a link or an image destination: ](dest) or ]: dest
-  // the whole destination up to its closing parenthesis, whitespace and all: a scheme split by a tab is still read as one
-  out = out.replace(/(\]\(\s*<?)([^)>]*)/g, (m, lead: string, dest: string) => lead + safeHref(dest));
-  out = out.replace(/^(\s{0,3}\[[^\]]+\]:\s*<?)(\S*)/gm, (m, lead: string, dest: string) => lead + safeHref(dest));
-  return out;
-}
-function safeHref(dest: string): string {
-  const clean = dest.replace(/[\u0000-\u001F\u007F\s]+/g, '');
-  const scheme = /^([A-Za-z][A-Za-z0-9+.-]*):/.exec(clean)?.[1]?.toLowerCase();
-  return scheme && !['http', 'https', 'mailto'].includes(scheme) ? '#' : dest;
-}
+import { sanitizeCommonMark } from '../viz/commonmark';
 
 type Tool = { label: string; key: string; wrap?: [string, string]; line?: string };
 const TOOLS: Tool[] = [

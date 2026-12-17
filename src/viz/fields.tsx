@@ -7,8 +7,9 @@
 // submits, visibleWhen branching, and the fields a data card's JSON Schema gives (labels, help, options, rules).
 // A file field hands the file to the page's uploader and keeps {root, name, mime, size}. Nothing here runs a value as
 // code or places it as markup.
-import { Suspense, lazy, useId, useState, type ReactNode } from 'react';
+import { Suspense, useId, useState, type ComponentType, type ReactNode } from 'react';
 import type { Ctx } from '../renderer/implementation';
+import type { RichEditorProps } from '../generated/props';
 
 export const FIELD_TYPES = ['text', 'textarea', 'number', 'currency', 'email', 'url', 'select', 'multiselect', 'radio', 'checkbox', 'switch', 'date', 'datetime', 'time', 'slider', 'rating', 'file', 'geopoint'] as const;
 export type FieldType = typeof FIELD_TYPES[number];
@@ -121,11 +122,13 @@ export function visible(f: Pick<Field, 'visibleWhen'>, values: Record<string, un
 }
 
 const empty = (v: unknown) => v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length);
+/** A required checkbox or switch is only answered when it is on: unticked (false) is as empty as never ticked. */
+const unanswered = (f: Pick<Field, 'type'>, v: unknown) => empty(v) || ((f.type === 'checkbox' || f.type === 'switch') && v === false);
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** What is wrong with a field's value, in words; empty when it is fine. */
 export function checkField(f: Field, v: unknown): string {
-  if (empty(v)) return f.required ? `${f.label} is required.` : '';
+  if (unanswered(f, v)) return f.required ? `${f.label} is required.` : '';
   if (f.type === 'number' || f.type === 'currency' || f.type === 'slider' || f.type === 'rating') {
     const n = Number(v);
     if (!Number.isFinite(n)) return `${f.label} is a number.`;
@@ -156,8 +159,16 @@ export function storedFile(file: File, body: string): StoredFile | undefined {
   } catch { return undefined; }
 }
 
-/** The rich editor's body, a chunk loaded the first time a markdown field draws (as RichEditor loads it). */
-const RichBody = lazy(() => import('../work/editor'));
+/** The rich editor's body as a markdown field draws it: the props of a RichEditor, the field's text and its changes. */
+export type RichEditorBodyType = ComponentType<{ props: RichEditorProps; ctx: Ctx;
+  field?: { name: string; text: string; onText(t: string): void; inputId: string; describedBy?: string; invalid?: boolean; required?: boolean } }>;
+let richBody: RichEditorBodyType | undefined;
+/**
+ * The rich editor's body for markdown fields, which the work entry registers as it loads: its RichEditor's body, a chunk
+ * of the work entry loaded on first use, so the page holds one build of the editor. A page without the work entry draws
+ * a markdown field as a plain text area.
+ */
+export function registerRichEditorBody(body: RichEditorBodyType): void { richBody = body; }
 
 /** One field: its label, its control, its help and its error, tied together for assistive technology. */
 export function FieldInput({ field: f, value, error, onChange, ctx, idPrefix }: { field: Field; value: unknown; error?: string; onChange(v: unknown): void; ctx: Ctx; idPrefix?: string }) {
@@ -169,15 +180,17 @@ export function FieldInput({ field: f, value, error, onChange, ctx, idPrefix }: 
   const [busy, setBusy] = useState('');
   const common = { id, name: f.name, 'aria-invalid': error ? true : undefined, 'aria-describedby': describedBy, required: f.required || undefined } as const;
   const text = value === undefined || value === null ? '' : String(value);
+  // a markdown field draws the rich editor the work entry registered, else a plain text area
+  const RichBody = f.markdown ? richBody : undefined;
   let control: ReactNode;
   switch (f.type) {
     case 'textarea':
-      control = f.markdown
+      control = RichBody
         ? <Suspense fallback={<textarea {...common} rows={8} value={text} readOnly aria-busy="true" />}>
             <RichBody props={{ id: f.name, component: 'RichEditor', value: '/', label: f.label, rows: 8, placeholder: f.placeholder }} ctx={ctx}
               field={{ name: f.name, text, onText: onChange, inputId: id, describedBy, invalid: !!error, required: f.required }} />
           </Suspense>
-        : <textarea {...common} rows={4} placeholder={f.placeholder} value={text} onChange={e => onChange(e.target.value)} />;
+        : <textarea {...common} rows={f.markdown ? 8 : 4} placeholder={f.placeholder} value={text} onChange={e => onChange(e.target.value)} />;
       break;
     case 'number': case 'currency':
       control = <span className="as-field-number">{f.type === 'currency' ? <span className="as-field-currency" aria-hidden="true">{f.currency ?? ''}</span> : null}

@@ -12,7 +12,8 @@
 //   openOverlay   opens a surface over the page, as a drawer or a modal
 //   closeOverlay  closes the top overlay
 //   copy          copies text to the clipboard
-//   export        saves a binding's rows as CSV, or a chart as PNG
+//   export        saves a binding's rows as CSV (less the rows the page filters it names leave out), or a chart as PNG
+//                 (the chart whose Export menu was pressed, its look's colours inlined)
 //   sequence      runs steps in order (a function, or an event for the agent last); a failure stops the rest
 //
 // The names are closed and each argument has a schema; nothing an agent writes is evaluated as code. Each function
@@ -21,6 +22,7 @@
 import { createFunctionImplementation, type FunctionImplementation } from '@a2ui/web_core/v1_0';
 import { z } from 'zod';
 import { pageGet, pageSet } from './implementation';
+import { admits, filtering, filtersOn, same } from '../viz/crossfilter';
 
 /** The catalog that declares the client functions. */
 export const CLIENT_FUNCTIONS_CATALOG = 'agentspaces-viz';
@@ -85,15 +87,6 @@ function clear(fields?: readonly string[]): void {
   for (const f of fields) if (FIELD.test(f)) pageSet(`${FILTERS}/${f}`, undefined);
 }
 
-const same = (a: unknown, b: unknown) => a === b || (typeof a !== 'object' && typeof b !== 'object' && String(a) === String(b));
-
-/** Whether a page filter admits a value: no filter, or a filter holding it. */
-export function filterAdmits(field: string, value: unknown): boolean {
-  const f = pageGet<unknown>(`${FILTERS}/${field}`);
-  if (f === undefined || f === null || (Array.isArray(f) && !f.length)) return true;
-  return Array.isArray(f) ? f.some(v => same(v, value)) : same(f, value);
-}
-
 function needHost(what: string): PageHost {
   if (!host) throw new Error(`${what} needs the page's shell; this page draws none`);
   return host;
@@ -141,15 +134,47 @@ function rowsAt(binding: string, ctx: Ctx): Record<string, unknown>[] {
   return [];
 }
 
-/** A chart as PNG: the first drawing of the surface (or of the element named), rasterized at twice its size. */
-export async function chartPng(svg: SVGSVGElement): Promise<Blob> {
+/**
+ * The presentation properties a chart's look sets through its stylesheet (CSS variables, classes), inlined on each
+ * element of a copy so the rasterized image draws as the page does: an image of an SVG loads no stylesheet, so a fill of
+ * var(--bma-color-accent) or a class's stroke would draw black or not at all.
+ */
+const INLINED = ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'opacity',
+  'font-family', 'font-size', 'font-weight', 'font-style', 'text-anchor', 'dominant-baseline', 'letter-spacing', 'color', 'visibility', 'display'] as const;
+
+/** A chart's drawing as standalone SVG text: a copy at its drawn size, each element's computed look written on it inline. */
+export function chartSvg(svg: SVGSVGElement): { text: string; width: number; height: number } {
   const box = svg.getBoundingClientRect();
-  const w = Math.max(1, Math.round(box.width || Number(svg.getAttribute('width')) || 640));
-  const h = Math.max(1, Math.round(box.height || Number(svg.getAttribute('height')) || 360));
+  const width = Math.max(1, Math.round(box.width || Number(svg.getAttribute('width')) || 640));
+  const height = Math.max(1, Math.round(box.height || Number(svg.getAttribute('height')) || 360));
   const copy = svg.cloneNode(true) as SVGSVGElement;
+  const view = svg.ownerDocument?.defaultView ?? (typeof window === 'undefined' ? undefined : window);
+  if (view?.getComputedStyle) {
+    const from = [svg, ...svg.querySelectorAll('*')];
+    const to = [copy, ...copy.querySelectorAll('*')];
+    from.forEach((el, i) => {
+      const cs = view.getComputedStyle(el as Element);
+      const target = to[i] as SVGElement | undefined;
+      if (!target) return;
+      const style: string[] = [];
+      for (const p of INLINED) {
+        const v = cs.getPropertyValue(p).trim();
+        // a value still naming a variable resolves to nothing in an image: leave it out rather than draw it wrong
+        if (v && !v.includes('var(')) style.push(`${p}:${v}`);
+      }
+      // the computed look replaces the element's own style (its variables resolved, an inline colour included)
+      if (style.length) target.setAttribute('style', style.join(';')); else target.removeAttribute('style');
+      target.removeAttribute('class');
+    });
+  }
   copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-  copy.setAttribute('width', String(w)); copy.setAttribute('height', String(h));
-  const text = new XMLSerializer().serializeToString(copy);
+  copy.setAttribute('width', String(width)); copy.setAttribute('height', String(height));
+  return { text: new XMLSerializer().serializeToString(copy), width, height };
+}
+
+/** A chart as PNG, rasterized at twice its drawn size with its look inlined (chartSvg). */
+export async function chartPng(svg: SVGSVGElement): Promise<Blob> {
+  const { text, width: w, height: h } = chartSvg(svg);
   const img = new Image();
   const loaded = new Promise<void>((ok, fail) => { img.onload = () => ok(); img.onerror = () => fail(new Error('the chart did not rasterize')); });
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(text);
@@ -163,18 +188,33 @@ export async function chartPng(svg: SVGSVGElement): Promise<Blob> {
   return new Promise((ok, fail) => canvas.toBlob(b => (b ? ok(b) : fail(new Error('the chart did not rasterize'))), 'image/png'));
 }
 
-async function exportBinding(binding: string, format: 'csv' | 'png', name: string | undefined, ctx: Ctx): Promise<void> {
+/**
+ * The chart a PNG export draws: the drawing of the view whose Export menu names chart (data-export-for, the component's
+ * id), or with no chart named the surface's first drawing.
+ */
+export function chartOf(scope: ParentNode | null, chart: string | undefined): SVGSVGElement | null {
+  if (!scope) return null;
+  if (!chart) return scope.querySelector('svg');
+  const menu = scope.querySelector(`[data-export-for="${CSS.escape(chart)}"]`);
+  const view = menu?.closest('[data-component]');
+  return (view?.querySelector('svg') as SVGSVGElement | null) ?? null;
+}
+
+async function exportBinding(binding: string, format: 'csv' | 'png', name: string | undefined, ctx: Ctx, chart?: string, filterBy?: readonly string[]): Promise<void> {
   const sid = ctx.surface?.id ?? '';
   const label = name || binding.split('/').filter(Boolean).pop() || sid || 'export';
   const viaHost = exporters.get(sid);
   if (viaHost && await viaHost(binding, format, label)) return;
   if (format === 'csv') {
-    download(fileName(label, 'csv'), new Blob([toCsv(rowsAt(binding, ctx))], { type: 'text/csv;charset=utf-8' }));
+    // the rows the page shows: a view's filterBy leaves out what the page filters do not admit, so does its export
+    const filters = filtersOn(filterBy);
+    const rows = rowsAt(binding, ctx);
+    download(fileName(label, 'csv'), new Blob([toCsv(filtering(filters) ? rows.filter(r => admits(filters, r)) : rows)], { type: 'text/csv;charset=utf-8' }));
     return;
   }
   const scope = typeof document === 'undefined' ? null : document.querySelector(`[data-surface-id="${CSS.escape(sid)}"]`);
-  const svg = scope?.querySelector('svg') as SVGSVGElement | null;
-  if (!svg) throw new Error('export: no chart to save as PNG on this surface');
+  const svg = chartOf(scope, chart);
+  if (!svg) throw new Error(chart ? `export: no chart of ${chart} to save as PNG on this surface` : 'export: no chart to save as PNG on this surface');
   download(fileName(label, 'png'), await chartPng(svg));
 }
 
@@ -211,8 +251,9 @@ const fns: FunctionImplementation[] = [
     if (!clip?.writeText) throw new Error('copy: this page has no clipboard');
     await clip.writeText(args.value === null || args.value === undefined ? '' : typeof args.value === 'object' ? JSON.stringify(args.value) : String(args.value));
   }),
-  createFunctionImplementation({ name: 'export', returnType: 'any', allowedCallers: 'rendererOnly', requiresUserActivation: true, schema: z.object({ binding: z.string().min(1), format: z.enum(['csv', 'png']), name: z.string().optional() }).strict() },
-  (args, ctx) => exportBinding(args.binding, args.format, args.name, ctx as Ctx)),
+  createFunctionImplementation({ name: 'export', returnType: 'any', allowedCallers: 'rendererOnly', requiresUserActivation: true, schema: z.object({ binding: z.string().min(1), format: z.enum(['csv', 'png']), name: z.string().optional(),
+    chart: z.string().regex(/^[A-Za-z0-9_.:-]{1,128}$/).optional(), filterBy: z.array(z.string().regex(FIELD)).max(16).optional() }).strict() },
+  (args, ctx) => exportBinding(args.binding, args.format, args.name, ctx as Ctx, args.chart, args.filterBy)),
   createFunctionImplementation({ name: 'sequence', returnType: 'any', allowedCallers: 'rendererOnly', requiresUserActivation: true, schema: z.object({ calls: z.array(step).min(1).max(SEQUENCE_MAX), source: z.string().optional() }).strict() },
   async (args, ctx) => {
     const c = ctx as Ctx;

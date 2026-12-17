@@ -24,14 +24,16 @@ export { MenuView, grouped, matchesShortcut, type MenuItem, type MenuViewProps }
 export { statusOf } from './components/viz/TitleBar';
 export { AgentSpacesSplit, defineSplit, type PaneSpec } from './elements/split';
 export { AgentSpacesTree, defineTree, ROW_HEIGHT, FILE_DRAG, type TreeRow } from './elements/tree';
-export { chatWhen, chatTime, chatOrder, chatThread, chatDigest, chatSecret, SECRET_KEY, sha256, stepsOf, progressWords, lineState, TASK_STATES, type ChatLine, type Progress, type Step, type TaskState } from './chat/thread';
+export { chatWhen, chatTime, chatOrder, chatThread, chatDigest, chatSecret, SECRET_KEY, sha256, stepsOf, progressWords, stopReason, REASON_REF, lineState, TASK_STATES, type ChatLine, type Progress, type Step, type TaskState } from './chat/thread';
 export { attachToChat, onAttach, previewPath } from './chat/links';
 export { sizeText, accepts, refusalOf, dropFiles, treeRows, badgesOf, parseCsv, pathOf, type FileRow, type DropState, type DropOptions, type TreeNode, type Seen } from './files/files';
 export { ChatView, PAGE_WRITE, registerChatExtra, askChat, scopedThread, type ChatOptions, type ChatExtra } from './components/widgets/Chat';
 export { conversations, conversationOf, newConversationId, registerConversationMark, type ConversationItem, type ConversationMark } from './components/widgets/ConversationList';
 export { chipsOf, suggestionsPath, MAX_CHIPS, CHIP_TEXT, CHIP_LABEL, type Chip } from './chat/followups';
-export { featureOf, styleOf, kindMatches, kindOf, featureLayers, freshFeatures, labelsSpecOf, featuresState, lookOf, positionsOf, featureBounds, anchorOf, clusterPoints, pointsOf, fold, searchFeatures, cardFields, ageOf, valueText, geoState, byId, capped, viewKey, legendKey, legendToggleOf, LEGEND_TOGGLE_MAX, LEGEND_TOGGLE_LABEL, areaOf, inArea, watchRows, sortOf, hexesSpecOf, propertyLine, staleText, watchboxDone, isWatchboxDone, watchboxDoneText, fitPadding, timeSpan, sliderGrid, inWindow, TIME_WINDOWS, MAX_PICKED, pickSpecOf, cleanPicks, keysOf, pickHue, pickKeyOf, applyPicks, pickedWords, type PickSpec, type PickView, type WatchArea, type WatchboxDone, type MapInsets, type Feature, type FeatureKindRow, type FeatureLayer, type FeatureLayerSpec, type HexesSpec, type FeaturesState, type Cluster, type PointItem, type SearchHit, type Style } from './viz/features';
+export { featureOf, styleOf, kindMatches, kindOf, featureLayers, freshFeatures, labelsSpecOf, featuresState, lookOf, positionsOf, featureBounds, anchorOf, clusterPoints, pointsOf, fold, searchFeatures, cardFields, ageOf, valueText, geoState, byId, capped, viewKey, legendKey, legendToggleOf, LEGEND_TOGGLE_MAX, LEGEND_TOGGLE_LABEL, areaOf, inArea, watchRows, sortOf, hexesSpecOf, propertyLine, staleText, watchboxDone, isWatchboxDone, watchboxDoneText, fitPadding, timeSpan, sliderGrid, inWindow, TIME_WINDOWS, MAX_PICKED, stackStep, CYCLE_PX, pickSpecOf, cleanPicks, keysOf, pickHue, pickKeyOf, applyPicks, pickedWords, relatedSpecOf, relatedFeatures, RELATED_NEAR_M, RELATED_MAX, type RelatedSpec, type RelatedHit, type PickSpec, type PickView, type WatchArea, type WatchboxDone, type MapInsets, type Feature, type FeatureKindRow, type FeatureLayer, type FeatureLayerSpec, type HexesSpec, type FeaturesState, type Cluster, type PointItem, type SearchHit, type Style } from './viz/features';
 export { usePicks, type Picks } from './viz/pick';
+export { animates, MovingLayers, TRANSITION_MAX_POINTS, TRANSITION_MAX_DRAWN } from './viz/transitions';
+export { nameOf as chatMapName, mapNames as chatMapNames, mapLinks as chatMapLinks, MAX_MAP_LINKS } from './chat/maplinks';
 export { registerBasemap, basemapNames, basemapStyle, plainStyle, type BasemapStyle } from './viz/basemaps';
 export { loadGeo } from './components/geo/load';
 // the deprecated Chart, Map and Graph draw from a chunk of their own, loaded on first use or ahead by a page that names them
@@ -58,14 +60,15 @@ export { commands, onCommands, useCommands, type Command } from './frame/command
 export { CommandPalette, opensPalette, filterCommands } from './frame/CommandPalette';
 export { Pages, loadLayouts, currentPage, bannerOf, BANNER_MAX, workspaceWidth, WORKSPACE_WIDTHS, WORKSPACE_NARROW, type PagesProps, type Navigation, type NavPage, type Layout, type LayoutPane, type SplitLayout, type ConversationLayout, type WorkspaceLayout, type WorkspaceRegion, type Area } from './frame/Pages';
 export { GeoPages, GeoWindow, GeoFrameContext, useGeoFrame, useWindowStates, useDetailsWindow, placeDocked, shareOut, dockInsets, dockedSize, fitStates, fitRect, tableNeed, contentHeight, MIN_W, MIN_H, NARROW_PX, TABLE_MIN_W, TABLE_MAX_W, TABLE_MAX_H_SHARE, FIT_MIN_H, DETAILS, type GeoLayout, type GeoWindowSpec, type GeoFrame, type GeoOverlay, type Dock, type PickCause, type DockedPlace, type DockLimits, type WindowState, type GeoWindowProps } from './frame/geo';
-export { Shell, PageLayoutView, composedBy, isPageLayout, SHELL_NAV_KINDS, RAIL_NARROW, type ShellProps, type ShellSpec, type ShellNav, type ShellNavPage, type PageLayout } from './frame/Shell';
+export { Shell, PageLayoutView, composedBy, isPageLayout, SHELL_NAV_KINDS, type ShellProps, type ShellSpec, type ShellNav, type ShellNavPage, type PageLayout } from './frame/Shell';
 export { GridLayout, gridSpans, type GridLayoutSpec, type GridArea } from './frame/GridLayout';
 export { MasterDetailLayout, selectionPathOf, masterSizeOf, MASTER_DETAIL_SPLIT_PX, type MasterDetailSpec } from './frame/MasterDetailLayout';
 export { useUrlState, readFragment, writeFragment, encodeValue, decodeValue, restoreFromFragment, setFragmentParam, type UrlStateSpec } from './frame/UrlState';
 export { useWidth, useNarrowerThan } from './frame/size';
-export { CLIENT_FUNCTIONS, CLIENT_FUNCTION_NAMES, CLIENT_FUNCTIONS_CATALOG, SEQUENCE_MAX, WRITABLE, setPageHost, exporters, filterAdmits, toCsv, csvCell, download, chartPng, type PageHost, type OverlaySpec, type Exporter, type ClientFunctionName } from './renderer/functions';
+export { CLIENT_FUNCTIONS, CLIENT_FUNCTION_NAMES, CLIENT_FUNCTIONS_CATALOG, SEQUENCE_MAX, WRITABLE, setPageHost, exporters, toCsv, csvCell, download, chartPng, chartSvg, chartOf, type PageHost, type OverlaySpec, type Exporter, type ClientFunctionName } from './renderer/functions';
 export { useFilters, useFilteredRows, filtersOn, admits, admitsValue, filtering, type Filters } from './viz/crossfilter';
-export { FieldInput, FIELD_TYPES, instantOfLocal, localOfInstant, fieldOf, fieldsFromSchema, schemaPath, visible, checkField, checkAll, storedFile, type Field, type FieldType, type Option, type StoredFile } from './viz/fields';
+export { sanitizeCommonMark } from './viz/commonmark';
+export { FieldInput, registerRichEditorBody, FIELD_TYPES, instantOfLocal, localOfInstant, fieldOf, fieldsFromSchema, schemaPath, visible, checkField, checkAll, storedFile, type Field, type FieldType, type Option, type StoredFile, type RichEditorBodyType } from './viz/fields';
 // what came of a component's action, as its host writes it at /form/<id>/_outcome; figures grouped by the locale
 export { outcomeOf, outcomeLine, outcomePath, useOutcome, type Outcome, type OutcomeState } from './viz/outcome';
 // how a view's source stands, as its host writes it beside the rows at <rows>Status (offline, stale and how old, failed)

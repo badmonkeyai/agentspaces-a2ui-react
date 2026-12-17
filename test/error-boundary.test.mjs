@@ -61,20 +61,25 @@ test('a corrected update of a faulted component draws it again', async () => {
   });
 });
 
-test('a surface-level fault is contained to its surface', async () => {
+test('a surface-level fault is contained to its surface: through Surfaces, a surface that throws outside any component draws its notice and the others draw', async () => {
   await quiet(async () => {
-    let calls = 0;
-    const p = await draw([
+    // a catalog entry drawn by a bare React function (not through define, so no component boundary of its own) that
+    // throws: @a2ui/react draws it inside the surface, so only the surface's boundary (surfaces.tsx) can hold it
+    const { z } = await import('zod');
+    ui.registerComponents('surface-fault-test', { Hollow: { name: 'Hollow', schema: z.object({}).passthrough(), render: () => { throw new Error('the surface broke'); } } });
+    const envelopes = [
+      { version: '1.0', createSurface: { surfaceId: 'broken', catalogId: 'surface-fault-test' } },
+      { version: '1.0', updateComponents: { surfaceId: 'broken', components: [{ id: 'root', component: 'Hollow' }] } },
       ...surface('ok', [bar]),
-    ]);
-    // the boundary itself: a child that throws draws the surface notice
-    const Throw = () => { calls++; throw new Error('the surface broke'); };
+    ];
+    const problems = [];
     const { mount } = await import('./setup.mjs');
-    const m = await mount(React.createElement(ui.ErrorBoundary, { id: 's9', type: 'surface' }, React.createElement(Throw)));
-    assert.ok(calls > 0);
-    assert.equal(m.container.querySelector('[role="alert"]')?.textContent, 'The surface s9 could not be drawn.');
-    assert.ok([...p.container.querySelectorAll('button')].some(b => b.textContent === 'Refresh'), 'the other page still draws');
+    const m = await mount(React.createElement(ui.Surfaces, { envelopes, onProblem: p => problems.push(p), onAction: () => undefined }));
+    const notice = m.container.querySelector('[data-surface-id="broken"] [role="alert"].as-fault-surface');
+    assert.ok(notice, 'the surface draws its notice: ' + m.container.innerHTML.slice(0, 300));
+    assert.equal(notice.textContent, 'The surface broken could not be drawn.');
+    assert.ok([...m.container.querySelectorAll('[data-surface-id="ok"] button')].some(b => b.textContent === 'Refresh'), 'the other surface still draws');
+    assert.ok(problems.some(p => /the surface broken could not be drawn/.test(p)), problems.join('; '));
     await m.unmount();
-    await p.unmount();
   });
 });

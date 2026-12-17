@@ -76,8 +76,9 @@ const mainChunks = chunksOf(main.metafile, 'dist/index.js');
 const workChunks = chunksOf(workBuild.metafile, 'dist/work.js');
 const report = { version, library: { bytes: readFileSync('dist/index.js').length, gzip: gz('index.js'), atLoad: mainChunks.atLoad, chunks: mainChunks.chunks },
   elements: { gzip: gz('elements.js') }, gallery: { bytes: readFileSync('dist/gallery/index.js').length, gzip: gz('gallery/index.js') },
-  // the work entry, and the chunks it loads on first use (the editor's body), each measured gzipped (its budget is its own)
-  work: { bytes: readFileSync('dist/work.js').length, gzip: gz('work.js'), chunks: workChunks.chunks },
+  // the work entry, its start-up total (work.js and the chunks it imports when it loads) and the chunks it loads on first
+  // use (the editor's body), each measured gzipped (its budgets are its own)
+  work: { bytes: readFileSync('dist/work.js').length, gzip: gz('work.js'), atLoad: workChunks.atLoad, chunks: workChunks.chunks },
   css: { gzip: gz('a2ui-react.css') } };
 writeFileSync('dist/size.json', JSON.stringify(report, null, 2) + '\n');
 console.log(`built dist/index.js (${report.library.gzip} B gzipped), dist/work.js (${report.work.gzip} B gzipped), dist/elements.js, dist/a2ui-react.css, dist/gallery.html`);

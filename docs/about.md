@@ -39,6 +39,18 @@ A host such as an application feed writes a view's rows at a path and may write 
 - **A stepper's schema.** A `Stepper` with `schemaRef` takes its fields' labels, help, options, rules and kinds from the data card's schema at `/_schemas/<iri>`, as a `Form` does. A markdown field draws with the rich editor.
 - **A form over a live record.** A `Form` whose `values` name a record the host writes keeps the person's edits in a draft at `/form/<id>`. A live update of the record never overwrites what they typed. The submit sends the record's `_key` and the `_rev` it had when the editing began, so a change by someone else meanwhile is refused as a stale revision. The draft clears when the save lands.
 
+## A person's hands on the work components
+
+- **A board's card.** A press selects a card and opens nothing, so a person on a touch screen picks a card and moves it with **Move to lane…** without leaving the page. `cardAction` runs from the **Open** button (for the selected card), a double click, or Enter.
+- **Cross-filters from a board and a calendar.** With `laneAction`, a lane's head is a button that runs it with `{field, value, label}`; with `categoryAction`, each category of a calendar's legend is a button that runs it with `{field, value}`. `toggleFilter` there (its `field` written, its `value` bound with `{"@path": "value"}`) makes the other views of the page follow, and the lane or the category shows as pressed while its filter holds it.
+- **Drags.** A dragged card or event carries its id as `text/plain` (Firefox starts no drag without data), and a drop reads it when the drag began elsewhere.
+- **A calendar's week and day.** They are a grid of hour slots under an all-day row, loaded on first use: the arrow keys move a slot or a day, Home and End to the first and last day (with Ctrl, the first and last slot), Page Up and Page Down a week or a day, and Enter or a double click runs `slotAction` with the slot's `{start, end}`. A month day's "+N more" is a button that opens that day.
+- **Exports.** A view's Export menu names its component, so PNG draws that view's chart, its computed styles inlined so the look's CSS variables resolve in the image. A CSV from the rows on the page leaves out the rows the view's `filterBy` filters do not admit.
+- **Required ticks.** A required checkbox or switch is empty while it is unticked, after a tick and an untick too.
+- **Notes.** The rich editor keeps autolinks (`<https://example.com>`, `<ada@example.com>`) and text that only looks like a tag (`a<b and c>d`, `<name>`), and takes out the tags of real and custom elements. `sanitizeCommonMark` is exported. The editor is built once, in the work entry; a form's markdown field draws it once the work entry is loaded (`registerRichEditorBody`), else a plain text area.
+- **Faults in basic nodes.** A basic-catalog node (Text, Button, Column), which web_core's elements draw, that throws while it draws shows the same notice as a component's in its place, and `onProblem` names it.
+- **Overlays and notices stay inside the page.** The confirm of a toolbar action sits over its surface, never fixed to the window, so a studio's preview or an app's frame keeps it. On a narrow shell, buttons, filter chips and a row's open link are at least 44 by 44 px.
+
 ## Actions and agent functions
 
 - **Actions.** `Surfaces` hands every action a person takes to `onAction`, in A2UI 1.0's shape. The host posts it back to the agent that draws the surface.
@@ -99,7 +111,7 @@ Split sizes, collapsed panes, the open menu and the current page stay in the bro
 - `tools/generate.mjs --check`: the generated files match the catalogs, and every drawn component has its implementation.
 - `tools/import-check.mjs`: no file imports a platform module.
 - `npm test`: the conformance of every golden surface, the keyboard tests of the split, the menu, the title bar, the palette and the pages, agent function calls and their answers, and the quick start.
-- `npm run axe`: axe-core over the gallery in light and dark mode, as drawn and with every menu open, with no finding of any impact allowed.
+- `npm run axe`: axe-core over the gallery and the layouts page in every built-in look and mode, as drawn and with every menu open, and at 1440 px with the hidden states opened too: a board's move menu, the forms and steppers in their error states, the calendars' week, day and agenda views, the case list's and the chart's Export menus, and an overlay drawer and modal. A state that did not open fails the run, and no finding of any impact is allowed.
 - `npm run perf`: the frame-rate probe in Chrome (GEO-Q-20 and GEO-G-03): a GeoMap of 10,000 points and 500 polygons, and a GraphView of 2,000 nodes and 5,000 edges, each panned for several seconds in a 2560 × 1440 window. It needs 30 frames shown per second, and a graph layout under 2 s.
 
 ## The build

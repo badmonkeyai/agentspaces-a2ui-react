@@ -50,6 +50,7 @@ import { VisualizeView } from './Visualize';
 import { useFilteredRows } from '../../viz/crossfilter';
 import { ExportControls } from '../../viz/ExportControls';
 import { SourceNote } from '../../viz/status';
+import { usePending } from '../../viz/pending';
 
 const ROW_H = 28, VIEW_H = 360, OVERSCAN = 6;
 /** The most items of a list a cell shows before "+N", and the length of text that makes a column a long one. */
@@ -143,6 +144,7 @@ export const DataTable = define<DataTableProps>('DataTable', ({ props, ctx }) =>
   const pickFromOf = (a: { pick?: unknown }) => { const p = a.pick as { from?: unknown; map?: unknown; dispatch?: unknown } | undefined; return p && typeof p === 'object' && typeof p.from === 'string' && p.from ? { from: p.from, map: typeof p.map === 'string' && p.map ? p.map : undefined, dispatch: p.dispatch === true } : undefined; };
   const openOf = (a: { open?: unknown }) => { const o = a.open as { page?: unknown; tab?: unknown } | undefined; return o && typeof o === 'object' && typeof o.page === 'string' && o.page ? { page: o.page, tab: typeof o.tab === 'string' && o.tab ? o.tab : undefined } : undefined; };
   const [busy, setBusy] = useState<string | null>(null);
+  const { pendingKey, start: startPending } = usePending(ctx);
   const pickActions = rowActions.some(a => pickFromOf(a));
   const lead = (r: Record<string, unknown>) => (columns[0] ? format(r[columns[0].key], columns[0].format).trim() : '');
   // select (GEO-D-06): the pick set of the map the table names, else the GeoLayout's
@@ -307,7 +309,7 @@ export const DataTable = define<DataTableProps>('DataTable', ({ props, ctx }) =>
         {props.filter !== false ? <input type="search" placeholder="Filter" aria-label="filter rows" value={filter} onChange={e => { setFilter(e.target.value); setPage(0); }} /> : null}
         <span className="bma-muted bma-small">{server && total !== undefined && shown.length === all.length ? (all.length ? `${firstRow + 1}–${firstRow + all.length} of ${total} ${noun(total)}` : `0 of ${total} ${noun(total)}`)
           : shown.length === all.length ? `${all.length} ${noun(all.length)}` : `${shown.length} of ${all.length} ${noun(all.length)}`}</span>
-        <ExportControls ctx={ctx} binding={props.rows} formats={props.export} />
+        <ExportControls ctx={ctx} binding={props.rows} formats={props.export} filterBy={props.filterBy} />
         {guessed ? <button type="button" className="bma-btn" onClick={() => setCharted(true)} title={`a ${guessed.mark} chart of ${guessed.y.join(', ')} by ${guessed.x}`}>Chart this</button> : null}
         {sel && picked.length ? <button type="button" className="bma-btn as-pick-clear" onClick={() => { picks.set([], 'The picks were cleared; the map shows every layer.'); anchor.current = undefined; }}>Clear ({picked.length})</button> : null}
         {server && (cursors.length || more) ? <span className="bma-small as-server-pager"><button type="button" className="bma-btn" aria-label="Previous page" disabled={!cursors.length} onClick={() => askPage(cursors.slice(0, -1))}>‹</button> page {cursors.length + 1}{serverPages ? ` of ${serverPages}` : ''} <button type="button" className="bma-btn" aria-label="Next page" disabled={!more} onClick={() => askPage([...cursors, nextCursor!])}>›</button></span> : null}
@@ -337,7 +339,8 @@ export const DataTable = define<DataTableProps>('DataTable', ({ props, ctx }) =>
             {virtual && first > 0 ? <tr aria-hidden="true"><td colSpan={span} style={{ height: first * ROW_H, padding: 0, border: 0 }} /></tr> : null}
             {window.map((r, i) => { const k = sel ? keyOf(r) : ''; const hue = k ? hueOf(k) : undefined; const name = lead(r) || k;
               const rk = bulkOn ? bulkKey(r) : '';
-              return <tr key={first + i} style={virtual ? { height: ROW_H } : undefined} data-picked={hue ? '' : undefined} data-selected={rk && chosen.includes(rk) ? '' : undefined}>
+              return <tr key={first + i} style={virtual ? { height: ROW_H } : undefined} className={pendingKey?.startsWith(`${first + i}|`) ? 'as-row-pending' : undefined}
+                aria-busy={pendingKey?.startsWith(`${first + i}|`) || undefined} data-picked={hue ? '' : undefined} data-selected={rk && chosen.includes(rk) ? '' : undefined}>
                 {bulkOn ? <td className="as-bulk-cell">{rk ? <input type="checkbox" className="as-bulk-box" checked={chosen.includes(rk)} onChange={() => chooseOne(rk)}
                   aria-label={`${bulk!.label} ${lead(r) || rk}`} /> : null}</td> : null}
                 {sel ? <td className="as-pick-cell">{k ? <input type="checkbox" className="as-pick-box" checked={Boolean(hue)} onClick={onBoxClick} onChange={() => { const range = shift.current; shift.current = false; toggle(r, range); }} onKeyDown={onBoxKey}
@@ -348,16 +351,20 @@ export const DataTable = define<DataTableProps>('DataTable', ({ props, ctx }) =>
                   : cell(r[c.key], c.format)}</td>)}
                 {props.rowAction ? <td><button type="button" className="bma-btn" aria-label={rowName(r)} onClick={() => ctx.dispatch(props.rowAction, { row: r })}>{action}</button></td> : null}
                 {rowActions.length ? <td className="as-row-actions">{rowActions.map(a => { const pk = pickFromOf(a); const op = openOf(a); const bk = `${first + i}|${a.action}`;
-                  return <button key={a.action} type="button" className="bma-btn" data-pick={pk ? '' : undefined} aria-busy={busy === bk || undefined} aria-label={name ? `${a.label.trim()} ${name}` : a.label.trim()}
+                  // a row action that only dispatches waits for its answer (../viz/pending); a pick or an open shows elsewhere
+                  const mine = pendingKey === bk;
+                  return <button key={a.action} type="button" className={'bma-btn' + (mine ? ' as-working' : '')} data-pick={pk ? '' : undefined} aria-busy={busy === bk || mine || undefined}
+                    disabled={pendingKey !== null && !pk && !op && pendingKey.startsWith(`${first + i}|`)} aria-label={name ? `${a.label.trim()} ${name}` : a.label.trim()}
                     onClick={() => {
                       if (pk) pickRow(r, pk.from, pk.dispatch);
                       if (!pk || pk.dispatch) {
                         setBusy(bk);
                         ctx.dispatch(a.action, { row: r });
+                        if (!pk && !op) startPending(bk);
                         setTimeout(() => setBusy(prev => (prev === bk ? null : prev)), 250);
                       }
                       if (op) frame?.openPage?.(op.page, op.tab);
-                    }}>{a.label.trim()}</button>; })}</td> : null}
+                    }}>{a.label.trim()}{mine ? <span className="as-chat-dots" aria-hidden="true"><i /><i /><i /></span> : null}</button>; })}</td> : null}
               </tr>; })}
             {virtual && last < paged.length ? <tr aria-hidden="true"><td colSpan={span} style={{ height: (paged.length - last) * ROW_H, padding: 0, border: 0 }} /></tr> : null}
             {!paged.length ? <tr><td colSpan={span} className="bma-muted" aria-busy={tableState === 'loading' || undefined}>{tableState === 'loading' ? 'Loading the rows…'

@@ -57,13 +57,13 @@ test('setValue, toggleFilter and clearFilters change the page state on a press, 
   assert.equal(ui.pageGet('/_page/selectedId'), 'c-1', 'the binding resolved on the press');
   await press(container, 'Fire'); await press(container, 'Flood');
   assert.deepEqual(ui.pageGet('/_page/filters/peril'), ['Fire', 'Flood']);
-  assert.equal(ui.filterAdmits('peril', 'Fire'), true);
-  assert.equal(ui.filterAdmits('peril', 'Hail'), false);
+  assert.equal(ui.admitsValue(ui.filtersOn(['peril']), 'peril', 'Fire'), true);
+  assert.equal(ui.admitsValue(ui.filtersOn(['peril']), 'peril', 'Hail'), false);
   await press(container, 'Fire');
   assert.deepEqual(ui.pageGet('/_page/filters/peril'), ['Flood'], 'a second press removes it');
   await press(container, 'Clear');
   assert.equal(ui.pageGet('/_page/filters'), undefined);
-  assert.equal(ui.filterAdmits('peril', 'Hail'), true, 'no filter admits every value');
+  assert.equal(ui.admitsValue(ui.filtersOn(['peril']), 'peril', 'Hail'), true, 'no filter admits every value');
   assert.deepEqual(heard.actions, []);
   assert.deepEqual(heard.calls, [], 'no client function went to the agent');
   assert.deepEqual(heard.problems, []);

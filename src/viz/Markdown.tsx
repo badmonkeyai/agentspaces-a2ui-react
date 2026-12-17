@@ -9,7 +9,7 @@
 // javascript: or data: link draws as its words.
 import MarkdownIt from 'markdown-it';
 import type Token from 'markdown-it/lib/token.mjs';
-import { createElement, Fragment, useState, type ReactNode } from 'react';
+import { createElement, Fragment, useMemo, useState, type ReactNode } from 'react';
 import { BlockFence, blockRenderer, fenceLang, useBlocks } from '../blocks/registry';
 import { useReach } from '../blocks/reach';
 
@@ -23,9 +23,14 @@ const TAGS: Record<string, string> = {
   blockquote: 'blockquote', link: 'a', table: 'table', thead: 'thead', tbody: 'tbody', tr: 'tr', th: 'th', td: 'td', hr: 'hr',
 };
 
-/** Markdown text as React elements; with {@code copy}, each code block carries a button that copies its code. */
+/**
+ * Markdown text as React elements; with {@code copy}, each code block carries a button that copies its code. The text is
+ * parsed once per change of it, not on every redraw of the page around it (a chat redraws on each row and tick), and
+ * a text that grows keeps the elements of its earlier blocks, so they are not drawn again.
+ */
 export function Markdown({ markdown, copy = false }: { markdown: string; copy?: boolean }) {
-  return createElement(Fragment, null, ...render(md.parse(String(markdown ?? ''), {}), copy));
+  const nodes = useMemo(() => render(md.parse(String(markdown ?? ''), {}), copy), [markdown, copy]);
+  return createElement(Fragment, null, ...nodes);
 }
 
 /** A code block with a Copy button; the button says Copied for two seconds. */

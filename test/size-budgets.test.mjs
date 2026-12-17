@@ -31,3 +31,15 @@ test('a size fails only past 10% over its goal; one over its goal within 10% is 
   assert.equal(fresh.failed, 0, 'a new chunk with no goal does not fail');
   assert.match(fresh.rows.find(r => r.name === 'library chunk maps').verdict, /no goal/);
 });
+
+test('the start-up total fails this build once it grows one byte past 10% over its goal (owner decision 3, 2026-12-16)', () => {
+  // the goal a start-up total one byte past its limit would have: limitOf(goal) = measured - 1
+  const measured = size.library.atLoad.gzip;
+  let goal = Math.floor((measured - 1) / (1 + MARGIN));
+  while (limitOf(goal + 1) < measured) goal++;
+  const tight = { ...GOALS, startup: { ...GOALS.startup, library: goal } };
+  assert.ok(limitOf(goal) < measured);
+  assert.deepEqual(judge(size, tight).rows.filter(r => r.failed).map(r => r.name), ['library at start-up'], 'only the start-up total fails');
+  assert.equal(judge(size).failed, 0, 'and passes at its measured goal');
+  for (const name of Object.keys(GOALS.startup)) assert.ok(size[name]?.atLoad, name + ' reports its start-up total');
+});

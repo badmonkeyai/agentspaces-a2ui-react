@@ -14,7 +14,8 @@ const FILTERS = '/_page/filters';
 export type Filters = Readonly<Record<string, readonly unknown[]>>;
 type Row = Record<string, unknown>;
 
-const same = (a: unknown, b: unknown) => a === b || (typeof a !== 'object' && typeof b !== 'object' && String(a) === String(b));
+/** Whether two filter values are the same: equal, or the same text when neither is an object (a lane's '3' and 3). */
+export const same = (a: unknown, b: unknown) => a === b || (typeof a !== 'object' && typeof b !== 'object' && String(a) === String(b));
 
 /** The page's filters on the fields named, each a list of admitted values (a field with no filter is left out). */
 export function filtersOn(fields: readonly string[] | undefined): Filters {

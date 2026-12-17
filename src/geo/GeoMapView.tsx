@@ -84,6 +84,8 @@ export const REAIM_MS = 1500;
  * (a pick set's change, the first fit) moves the map within it, so what the person just asked to see stays in view.
  */
 export const FLY_GUARD_MS = 3000;
+/** How long after a Follow the view waits for the followed key's features to fit over them (ms). */
+export const FOLLOW_FIT_MS = 4000;
 
 /**
  * Where a fly-to or a fit keeps its subject clear of in a GeoLayout: the docked windows (the frame's insets) and the map's
@@ -197,7 +199,9 @@ export function GeoMapView({ props, ctx }: ComponentProps<GeoMapProps>) {
     if (status !== 'map' || !a) return;
     a.setFeatures(layers, { kinds, hidden, selected, follow, transition, status: tokens.color.status, overlays: frame?.overlays, accent: tokens.color.accent,
       picks: pickLayers ? { hue: pickView.hue, chips: pickView.chips, dimmed: pickView.dimmed } : undefined, insets: insets.current, quietLabels,
-      onSelect: id => { if (!drawing.current) select(ctx, state.selected, id, props.selectAction, id ? allFeatures.get(id)?.feature.kind : undefined, id ? allFeatures.get(id)?.feature : undefined, selectHexOnly, selectOpen, frame?.openPage); } });
+      onSelect: id => { if (!drawing.current) select(ctx, state.selected, id, props.selectAction, id ? allFeatures.get(id)?.feature.kind : undefined, id ? allFeatures.get(id)?.feature : undefined, selectHexOnly, selectOpen, frame?.openPage); },
+      // the person moved the map: following stops, so the map no longer pulls back to the followed feature
+      onUserMove: () => { if (ctx.get<string>(state.follow)) ctx.set(state.follow, ''); } });
     // fitted only once a fit happened: a map in a hidden page or window has no size yet, and fits when it gets one; a
     // fly the person just asked for counts as the fit
     if (!fitted.current && flewLately()) fitted.current = true;
@@ -210,6 +214,28 @@ export function GeoMapView({ props, ctx }: ComponentProps<GeoMapProps>) {
     const fresh = freshFeatures(layers, heldIds.current);
     if (fresh.length && fitted.current && !flewLately() && a.fit(fresh, insets.current, true)) flewAt.current = Date.now();
   }, [status, generation, layers, kinds, hidden, selected, follow, transition, tokens.color.status, frame?.overlays, pickView, insetsKey, quietLabels]);
+  // Follow on a feature fits the view once over the followed key's features in the layers whose pick fits, such as a
+  // device's path across a city (the owner, 2026-12-17: the line ran off the screen while the map held the pin). It wins
+  // over the fly guard, since the person asked for it. The key's features may arrive a drawing later, so it tries for a
+  // few seconds after the Follow, then gives up.
+  const followFit = useRef<{ id?: string; at: number; done: boolean }>({ at: 0, done: true });
+  const followFits = useRef(0);
+  const [, setFollowFitCount] = useState(0);
+  useEffect(() => {
+    if (follow !== followFit.current.id) followFit.current = { id: follow, at: Date.now(), done: !follow };
+    const ff = followFit.current;
+    if (ff.done || !follow || Date.now() - ff.at > FOLLOW_FIT_MS) return;
+    const hit = allFeatures.get(follow);
+    const by = hit?.layer.picks?.by;
+    const key = hit && by ? pickKeyOf(hit.feature, by) : undefined;
+    if (!hit || !key) { ff.done = true; return; }
+    const path = pickView.layers.filter(l => l.picks?.fit).flatMap(l => l.features.filter(f => f.id !== follow && pickKeyOf(f, l.picks!.by) === key));
+    if (!path.length) return;
+    ff.done = true;
+    followFits.current++;
+    setFollowFitCount(followFits.current);
+    if (adapter.current?.fit([hit.feature, ...path], insets.current, true)) flewAt.current = Date.now();
+  }, [follow, pickView, status]); // eslint-disable-line react-hooks/exhaustive-deps
   // each change of the pick set the person makes fits the view once, over the picked features of the layers whose pick
   // fits (GEO-M-10); a change the data made (a key that left a table's rows) never moves the map, nor does any change
   // within the guard of a fly the person asked for (a click on an alert flew there, then a prune of the pick set, as
@@ -250,6 +276,8 @@ export function GeoMapView({ props, ctx }: ComponentProps<GeoMapProps>) {
     ro.observe(el);
     return () => ro.disconnect();
   }, [status, generation]);
+  // what this map holds, told to the layout, so a chat's answer can link the features it names (View on map)
+  useEffect(() => { frame?.publishFeatures?.(allLayers); }, [frame, allLayers]);
   // a watchbox's row in another window focuses a feature here (GEO-W-03)
   useEffect(() => frame?.onFocus(id => {
     if (!allFeatures.has(id)) return;   // a graph's node that is not one of this map's features
@@ -390,7 +418,7 @@ export function GeoMapView({ props, ctx }: ComponentProps<GeoMapProps>) {
     : <span className={`as-geomap-note bma-small${whole.state === 'error' ? '' : ' bma-muted'}`} role="status" aria-busy={whole.state === 'loading' || undefined}>{whole.text}</span>;
   return (
     <div className="as-geomap" data-component="GeoMap" data-state={status} data-features={whole.state} data-selected={selected ?? ''} data-watched={frame?.overlays.length ?? 0}
-      data-picked={pickLayers ? picks.picked.length : undefined} data-pick-fits={pickLayers ? pickFits.current : undefined}>
+      data-picked={pickLayers ? picks.picked.length : undefined} data-pick-fits={pickLayers ? pickFits.current : undefined} data-follow-fits={pickLayers ? followFits.current : undefined}>
       <div className="canvas" ref={host} aria-hidden={status !== 'map'} tabIndex={status === 'map' ? 0 : -1} onKeyDown={onCanvasKey}
         aria-label={`map: arrows pan, + and − zoom, N and Shift+N step through the features, Enter shows the selected one${draw && drawSurface ? ', D draws an area' : ''}`}
         aria-keyshortcuts={draw && drawSurface ? 'N Shift+N Enter D' : 'N Shift+N Enter'} />

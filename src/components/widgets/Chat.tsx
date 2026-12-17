@@ -8,8 +8,16 @@
 // suggestions as chips, a fixed list or the rows an agent writes at a bound path, so the follow-ups change with each
 // answer (../../chat/followups); a Send box whose draft survives a redraw. Under a person's line, the progress of its answer from
 // the line's ChatProgress in the A2A task words (an ARIA status a screen reader announces), with the agent's steps in a list that opens,
-// and "The agent stopped" with Retry when the agent failed or its progress lapsed while it worked; an
-// answered line keeps the list of steps the agent took while its progress stands. An
+// and "The agent stopped" with Retry when the agent failed or its progress lapsed while it worked (a failed or rejected
+// line reads the agent's reason, its message, and keeps it once the row lapses; a version 1 row's old reason step, ref
+// "reason", is read until 0.9.0); an answered line keeps the list of steps the agent
+// took once it has shown them, drawn under its answer's text so nothing appears above the answer as it lands. While a line waits, "thinking" and then the agent's progress show in a bubble on the
+// agent's side where the answer will appear, so the answer takes its place without moving the lines above (the chat
+// feel direction of 2026-12-16). The log follows new lines while the person is at its end; scrolled up to read, it stays
+// put and a "New messages" button shows instead; the person's own line brings the end into view wherever they read (a
+// jump when it is more than a screen away, and a smooth scroll cut short is finished); a person who asks for reduced
+// motion gets no smooth scroll. The log keeps one height, or fills its layout's pane, so the Send box stays put. Send keeps
+// the box's focus and is disabled only while the box is empty, so the next line can be typed while the agent answers. An
 // answer of text/markdown draws as safe Markdown whose code blocks copy. Attachments and
 // citations are chips by name that open the file in the FilePreview the chat names; a person attaches by
 // dropping a file on the chat, by the Attach button, or from a FileTree's Ask about. The controls copy, retry, stop and
@@ -30,14 +38,16 @@
 // button per verdict the desk offers. A press sends the person's line through the same write, its text the reply in
 // words ("approve K7Q2 within policy") and its answer block naming the request; the feed proves the person, the desk
 // decides. Once the desk writes the decision, every copy of the card shows the outcome and its buttons go.
-import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { CHAT_FILE, define, fileSources, useData, useRows, type ChatFile, type Ctx } from '../../renderer/implementation';
 import type { ChatProps } from '../../generated/props';
 import { Markdown } from '../../viz/Markdown';
 import { BlocksContext, type Blocks } from '../../blocks/registry';
-import { chatDigest, chatOrder, chatSecret, chatThread, chatTime, chatWhen, confirmNow, confirmOf, lineState, progressWords, stepsOf, verdictWords, type ChatLine, type ConfirmBlock, type Progress } from '../../chat/thread';
+import { chatDigest, chatOrder, chatSecret, chatThread, chatTime, chatWhen, confirmNow, confirmOf, lineState, progressWords, REASON_REF, stepsOf, verdictWords, type ChatLine, type ConfirmBlock, type Progress } from '../../chat/thread';
 import { onAttach, previewPath } from '../../chat/links';
 import { chipsOf, suggestionsPath } from '../../chat/followups';
+import { mapLinks, mapNames } from '../../chat/maplinks';
+import { useGeoFrame } from '../../frame/geo';
 
 interface FileRow { id?: string; name?: string; path?: string; root?: string; mediaType?: string }
 interface Cite { file?: string; path?: string; name?: string }
@@ -77,6 +87,31 @@ export function askChat(target: string | undefined, fromSurface: string, text: s
 
 /** The person's lines whose progress was seen working, per chat, so a lapse reads as the agent stopping. */
 const seenWorking = new Map<string, Set<string>>();
+/**
+ * The lines a person sent that the feed has not carried back yet, per chat, drawn at once at the foot of the log so a
+ * press of Send shows the line without waiting out the write's round trip (the Kismet demo audit, 2026-12-16). Each
+ * keeps how many of the person's lines with the same text the thread held when it went out (`base`): it goes once the
+ * thread holds more than that, whatever the clocks of the page and the feed say. Kept by the chat itself: a chat
+ * drawn again from scratch shows the line once the feed has it.
+ */
+interface Outgoing { local: string; text: string; base: number; at: number; attachments: string[]; inReplyTo: string }
+/** How long a sent line waits for the feed before it reads "Not delivered" with Retry. */
+export const SEND_PATIENCE_MS = 20_000;
+/** How long a person's newest line with no progress and no answer reads "Thinking" before it falls quiet. */
+export const THINKING_MS = 90_000;
+let outgoingSeq = 0;
+/** When this page first drew each person's line, per chat and line: "Thinking" counts from it, not from a clock of the feed. */
+const firstDrawn = new Map<string, number>();
+/** How many of these lines are a person's with this text. */
+function personCount(lines: readonly ChatLine[], text: string): number {
+  let n = 0;
+  for (const l of lines) if (l.from?.kind !== 'agent' && String(l.text ?? '').trim() === text) n++;
+  return n;
+}
+/** The sent lines still on their way: those whose text the thread does not hold enough times yet. */
+export function stillOutgoing(sent: readonly Outgoing[], lines: readonly ChatLine[]): Outgoing[] {
+  return sent.filter(s => personCount(lines, s.text) <= s.base);
+}
 /**
  * The feedback a person gave each agent line, by surface/component/line, for the page's life: the pressed thumb shows
  * after a redraw or a remount, and the same press twice sends once. Kept in the page alone, since a feedback record
@@ -303,6 +338,40 @@ export function scopedThread<T extends ChatLine>(lines: readonly T[], key: strin
   return key ? lines.filter(m => m.key === key || String(m.key ?? '').startsWith(key + ':')) : [...lines];
 }
 
+/** How near its end (in pixels) a person may scroll and still count as at the end, so new lines follow. */
+export const NEAR_END = 24;
+/** The steps an answered line showed, by surface/component/line, so its step list stays once its progress is withdrawn. */
+const stepsShown = new Map<string, ReturnType<typeof stepsOf>>();
+/** The last ended status (failed, rejected, canceled) of each line, so its reason stays on the page once the row lapses. */
+const endedShown = new Map<string, Progress>();
+const ENDED = ['failed', 'rejected', 'canceled'];
+/** The box that scrolls a chat's log: the log where it scrolls itself, else the first ancestor that scrolls, else the page. */
+export function scrollerOf(el: HTMLElement | null): HTMLElement | null {
+  for (let e: HTMLElement | null = el; e; e = e.parentElement) {
+    const y = getComputedStyle(e).overflowY;
+    if (y === 'auto' || y === 'scroll' || y === 'overlay') return e;
+  }
+  return typeof document === 'undefined' ? null : (document.scrollingElement as HTMLElement | null);
+}
+/**
+ * How far the end of a chat is below what shows, in pixels: the log's own end where the log scrolls, else the foot of the
+ * chat (its Send box) under the foot of the scrolling box or the window. Zero or less is at the end.
+ */
+export function distanceToEnd(chat: HTMLElement, log: HTMLElement, s: HTMLElement): number {
+  if (s === log) return s.scrollHeight - s.scrollTop - s.clientHeight;
+  const foot = s === document.scrollingElement ? window.innerHeight : s.getBoundingClientRect().bottom;
+  return chat.getBoundingClientRect().bottom - foot;
+}
+const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+/**
+ * How long the chat's own smooth scroll may run before the chat jumps the rest of the way (the real-model rerun of
+ * 2026-12-16: a check 1.2 s after New messages caught the smooth scroll still running). A distance of more than one
+ * screen is a jump at once.
+ */
+const SMOOTH_MS = 450;
+/** The keys a person scrolls with, which take the log back from the chat's own following. */
+const SCROLL_KEYS = new Set(['PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'Home', 'End', ' ']);
+
 /** The chat itself, for the three names it draws under. */
 export function ChatView({ o, ctx }: { o: ChatOptions; ctx: Ctx }) {
   const key = String(o.key ?? '');
@@ -323,6 +392,11 @@ export function ChatView({ o, ctx }: { o: ChatOptions; ctx: Ctx }) {
   const files = useRows<FileRow>(ctx, o.files ?? '/files');
   // the blocks an answer's Markdown draws (agentspaces-blocks), and the files its images may name
   const blockList = (Array.isArray(o.blocks) ? o.blocks : []).map(String);
+  // View on map: in a map layout, the features an answer names, each a button that flies the map to it (../../chat/maplinks)
+  const frame = useGeoFrame();
+  const [mapVersion, setMapVersion] = useState(0);
+  useEffect(() => frame?.onFeatures?.(() => setMapVersion(n => n + 1)), [frame]);
+  const mapNamed = useMemo(() => (frame?.mapFeatures ? mapNames(frame.mapFeatures()) : new Map()), [frame, mapVersion]);
   const blocks = useMemo<Blocks>(() => ({ enabled: new Set(blockList), files, fileUrl: f => ctx.fileUrl(f as FileRow, true) }), [blockList.join(','), files]); // eslint-disable-line react-hooks/exhaustive-deps
   const [text, setText] = useState(() => drafts.get(id) ?? '');
   const [pending, setPending] = useState<string[]>([]);
@@ -332,11 +406,67 @@ export function ChatView({ o, ctx }: { o: ChatOptions; ctx: Ctx }) {
   const [repliedTo, setRepliedTo] = useState('');
   const [, setFeedback] = useState(0);
   const [, setAnswered] = useState(0);
+  const [, setTick] = useState(0);
   const log = useRef<HTMLDivElement>(null);
+  // the person's lines still on their way to the feed, drawn at once under the thread
+  const outbox = useRef<Outgoing[]>([]);
+  const sent = stillOutgoing(outbox.current, lines);
+  const now = Date.now();
   const controls = new Set((Array.isArray(o.controls) ? o.controls : []).map(String));
   const selected = useData<unknown>(ctx, typeof o.select === 'string' && o.select ? o.select : undefined);
   const writeAction = typeof o.writeAction === 'string' && o.writeAction ? o.writeAction : PAGE_WRITE;
-  useEffect(() => { const el = log.current; if (el) el.scrollTop = el.scrollHeight; }, [lines.length]);
+  // the log follows new content while the person is at its end (stuck); scrolled up, it stays and New messages shows
+  const root = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLInputElement | null>(null);
+  const stuck = useRef(true);
+  const autoUntil = useRef(0);
+  const finish = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const drawn = useRef('');
+  const [unseen, setUnseen] = useState(false);
+  /**
+   * Brings the end into view: smoothly when it is near (within a screen) and the person does not ask for reduced motion,
+   * else at once. A smooth scroll that has not reached the end after SMOOTH_MS (the browser cut it short, or the thread
+   * grew meanwhile) jumps the rest, unless the person took the scroll over.
+   */
+  const toEnd = (smooth: boolean) => {
+    const el = log.current; const chat = root.current; const s = scrollerOf(el);
+    if (!el || !chat || !s) return;
+    const far = Math.max(0, distanceToEnd(chat, el, s));
+    const top = s === el ? s.scrollHeight : s.scrollTop + far;
+    const screen = s === document.scrollingElement ? window.innerHeight : s.clientHeight;
+    autoUntil.current = Date.now() + 1000;   // the scroll events of this move are the chat's own, not the person's
+    clearTimeout(finish.current);
+    if (smooth && far <= screen && !reducedMotion() && typeof s.scrollTo === 'function') {
+      s.scrollTo({ top, behavior: 'smooth' });
+      finish.current = setTimeout(() => {
+        const e = log.current; const c = root.current;
+        if (!e || !c || !autoUntil.current || distanceToEnd(c, e, s) <= 1) return;
+        autoUntil.current = Date.now() + 200;
+        s.scrollTop = s === e ? s.scrollHeight : s.scrollTop + Math.max(0, distanceToEnd(c, e, s));
+      }, SMOOTH_MS);
+    } else s.scrollTop = top;
+    setUnseen(false);
+  };
+  useEffect(() => () => clearTimeout(finish.current), []);
+  useEffect(() => {
+    const onScroll = (e: Event) => {
+      const el = log.current; const chat = root.current; const s = scrollerOf(el);
+      if (!el || !chat || !s || (e.target !== s && !(e.target === document && s === document.scrollingElement))) return;
+      const end = distanceToEnd(chat, el, s) <= NEAR_END;
+      if (Date.now() < autoUntil.current) { if (end) autoUntil.current = 0; return; }
+      stuck.current = end;
+      if (end) setUnseen(false);
+    };
+    const takeOver = (e: Event) => {
+      if (e.type === 'keydown' && (!SCROLL_KEYS.has((e as KeyboardEvent).key) || /^(INPUT|TEXTAREA|SELECT)$/.test(String((e.target as Element | null)?.tagName)))) return;
+      autoUntil.current = 0;
+    };
+    document.addEventListener('scroll', onScroll, true);
+    for (const k of ['wheel', 'touchmove', 'keydown']) document.addEventListener(k, takeOver, true);
+    return () => { document.removeEventListener('scroll', onScroll, true); for (const k of ['wheel', 'touchmove', 'keydown']) document.removeEventListener(k, takeOver, true); };
+  }, []);
+  // the outbox keeps only the lines the thread has not carried back
+  useEffect(() => { if (outbox.current.length !== sent.length) outbox.current = sent; });
   useEffect(() => onAttach(ctx.surfaceId, ctx.componentId, fileId => setPending(p => (p.includes(fileId) ? p : [...p, fileId]))), [ctx.surfaceId, ctx.componentId]);
   useEffect(() => {
     draftSetters.set(id, t => { drafts.set(id, t); setText(t); });
@@ -368,11 +498,28 @@ export function ChatView({ o, ctx }: { o: ChatOptions; ctx: Ctx }) {
     if (writeAction === PAGE_WRITE) entry.secret = secret;   // the secret goes to the feed's write alone
     ctx.dispatch(writeAction, { type: 'ChatMessage', entry });
   };
+  /**
+   * A new line the person sends (the box or a suggestion), drawn at once until the feed carries it back; a Retry or an
+   * answer to a request has its line on screen already, so it goes through send alone.
+   */
+  const say = (words: string, inReplyTo = '', attachments: string[] = pending) => {
+    const t = words.trim();
+    if (!t) return;
+    const out = stillOutgoing(outbox.current, lines);
+    out.push({ local: 'out-' + (++outgoingSeq), text: t, base: personCount(lines, t) + out.filter(x => x.text === t).length, at: Date.now(), attachments, inReplyTo });
+    outbox.current = out;
+    stuck.current = true;   // the person's own line brings the log to its end, wherever they had scrolled (at once when far)
+    setTick(n => n + 1);
+    send(t, inReplyTo, attachments);
+  };
   const submit = () => {
     if (!text.trim()) return;
-    send(text);
+    say(text);
     setText(''); drafts.delete(id); setPending([]); setNote('');
+    box.current?.focus();   // a press of Send keeps the box's focus, so the next line can be typed at once
   };
+  const a11yRef = ctx.accessibilityRef;
+  const boxRef = useCallback((el: HTMLInputElement | null) => { box.current = el; a11yRef?.(el); }, [a11yRef]);
   const upload = async (list: FileList | File[]) => {
     for (const file of Array.from(list)) {
       setNote(`uploading ${file.name}`);
@@ -391,11 +538,52 @@ export function ChatView({ o, ctx }: { o: ChatOptions; ctx: Ctx }) {
     e.preventDefault();
     if (e.dataTransfer?.files?.length) void upload(e.dataTransfer.files);
   };
+  const agent = o.agent ? String(o.agent) : '';
   const seen = seenWorking.get(id) ?? new Set<string>();
   seenWorking.set(id, seen);
+  // the person's newest line, while no agent has taken it up: "Thinking" under it, for THINKING_MS from when it showed here
+  const newestPerson = [...lines].reverse().find(l => l.from?.kind !== 'agent');
+  const newestId = String(newestPerson?.id ?? '');
+  if (newestId && !firstDrawn.has(id + '/' + newestId)) firstDrawn.set(id + '/' + newestId, now);
+  const thinkingUntil = (() => {
+    if (!agent || !newestPerson || !newestId) return 0;
+    const shown = firstDrawn.get(id + '/' + newestId) ?? now;
+    const said = chatWhen(newestPerson);
+    // an old line the page meets unanswered at load is not "thinking": its own time says it is long past
+    if (!Number.isNaN(said) && now - said > THINKING_MS + 60_000) return 0;
+    return shown + THINKING_MS;
+  })();
+  // a redraw when a sent line runs out of patience or "Thinking" ends, so neither waits on the next row to change
+  useEffect(() => {
+    const due = [...sent.map(x => x.at + SEND_PATIENCE_MS), thinkingUntil].filter(t => t > Date.now());
+    if (!due.length) return;
+    const t = setTimeout(() => setTick(n => n + 1), Math.min(...due) - Date.now() + 20);
+    return () => clearTimeout(t);
+  });
   const progressOf = (lineId: string) => progress.filter(p => String(p.inReplyTo ?? '') === lineId).sort((a, b) => chatWhen(a as ChatLine) - chatWhen(b as ChatLine)).pop();
+  /** The steps of a person's line: its progress's, else the ones it showed before the agent withdrew them. */
+  const stepsFor = (lineId: string) => { const live = stepsOf(progressOf(lineId)); return live.length ? live : stepsShown.get(id + '/' + lineId) ?? []; };
+  // the first answer drawn to each question carries the question's steps under its text, so nothing appears above the
+  // answer as it lands and it takes the thinking bubble's exact place (the real-model rerun of 2026-12-16: 28 px lower)
+  const answerOf = new Map<string, ChatLine>();
+  for (const l of lines) {
+    const ask = l.from?.kind === 'agent' ? confirmOf(l) : undefined;
+    if (l.from?.kind !== 'agent' || !l.inReplyTo || (ask && firstAsk.get(ask.invocationId) !== l)) continue;
+    if (!answerOf.has(String(l.inReplyTo))) answerOf.set(String(l.inReplyTo), l);
+  }
+  // after each draw: new content follows while the person is at the end (smoothly, unless they ask for reduced motion),
+  // and shows New messages while they read further up; the first draw opens at the end
+  const lastText = String(lines.at(-1)?.text ?? '');
+  const drawing = [lines.length, sent.length, lastText.length, now < thinkingUntil, progress.map(p => String(p.state) + (Array.isArray(p.steps) ? p.steps.length : 0)).join()].join('|');
+  useLayoutEffect(() => {
+    if (drawing === drawn.current) return;
+    const first = drawn.current === '';
+    drawn.current = drawing;
+    if (first || stuck.current) toEnd(!first);
+    else setUnseen(true);
+  });
   /** The steps the agent took on a line, behind a button that opens them. */
-  const stepList = (lineId: string, steps: ReturnType<typeof stepsOf>) => (
+  const stepList = (lineId: string, all: ReturnType<typeof stepsOf>, steps = all.filter(s => s.ref !== REASON_REF)) => !steps.length ? null : (
     <span className="as-chat-steps">
       <button type="button" className="bma-btn" aria-expanded={Boolean(open[lineId])} onClick={() => setOpen(s => ({ ...s, [lineId]: !s[lineId] }))}>
         {steps.length} {steps.length === 1 ? 'step' : 'steps'}
@@ -403,7 +591,6 @@ export function ChatView({ o, ctx }: { o: ChatOptions; ctx: Ctx }) {
       {open[lineId] ? <ol>{steps.map((s, k) => <li key={k} data-kind={s.kind}>{s.kind ? s.kind + ': ' : ''}{s.label}</li>)}</ol> : null}
     </span>
   );
-  const agent = o.agent ? String(o.agent) : '';
   // the chips: the list, or the agent's rows at the bound path, each of an answer only while that answer is the newest line
   const bound = suggestionsPath(o.suggestions);
   const rows = useRows<unknown>(ctx, bound);
@@ -420,8 +607,19 @@ export function ChatView({ o, ctx }: { o: ChatOptions; ctx: Ctx }) {
     <button key={kind + fileId + label} type="button" className={'bma-pill as-chat-chip as-chat-' + kind} onClick={() => openFile(fileId)}
       title={o.preview ? 'Open in the preview' : label} aria-label={(kind === 'cite' ? 'Source: ' : 'Attachment: ') + label}>{label}</button>
   );
+  /** The agent's side of a line that waits: a bubble with the agent's name, where its answer will appear. */
+  const replyBubble = (key: string, name: string, body: ReactNode) => (
+    <div className="line agent as-chat-awaiting" data-reply-to={key}>
+      <div className="bubble"><div className="meta"><b>{name || 'agent'}</b></div>{body}</div>
+    </div>
+  );
+  const thinking = (
+    <div className="as-chat-progress as-state-thinking" role="status" aria-live="polite">
+      <span className="as-chat-thinking"><span className="as-visually-hidden">{agent} is </span>thinking<span className="as-chat-dots" aria-hidden="true"><i /><i /><i /></span></span>
+    </div>
+  );
   return (
-    <div className="as-chat bma-conversation" data-component="Chat" onDragOver={e => { if (o.attach) e.preventDefault(); }} onDrop={onDrop}>
+    <div className="as-chat bma-conversation" data-component="Chat" ref={root} onDragOver={e => { if (o.attach) e.preventDefault(); }} onDrop={onDrop}>
       {agent || (source?.chatFiles && (kept > 0 || cited)) ? (
         <div className="bma-muted bma-small as-chat-who">
           {agent ? <>Chat with <b>{agent}</b></> : null}
@@ -442,12 +640,28 @@ export function ChatView({ o, ctx }: { o: ChatOptions; ctx: Ctx }) {
           const markdown = kind === 'agent' && (l.format === 'text/markdown' || (!l.format && o.format === 'text/markdown'));
           const attachments = (Array.isArray(l.attachments) ? l.attachments : []).map(String);
           const cites = (Array.isArray(l.cites) ? l.cites : []) as Cite[];
-          const p = kind === 'person' ? progressOf(lineId) : undefined;
+          const shownAt = id + '/' + lineId;
+          const live = kind === 'person' ? progressOf(lineId) : undefined;
+          if (live && ENDED.includes(String(live.state))) endedShown.set(shownAt, live);
+          // an ended line keeps its last status, and its reason, once its row lapses (SPEC §6.1a.7)
+          const p = live ?? (kind === 'person' ? endedShown.get(shownAt) : undefined);
           if (p && String(p.state) === 'working') seen.add(lineId);
           const state = kind === 'person' ? lineState(l, all, p, seen.has(lineId)) : 'answered';
-          const steps = stepsOf(p);
+          const done = state === 'answered' || state === 'completed';
+          // an answered line keeps the steps it showed once its progress is withdrawn, so the answer under it does not move up
+          if (kind === 'person' && done && stepsOf(p).length) stepsShown.set(shownAt, stepsOf(p));
+          const steps = kind === 'person' && done && !stepsOf(p).length ? stepsShown.get(shownAt) ?? [] : stepsOf(p);
+          // an answered line's steps ride under its answer's text; a line answered out of sight keeps them under itself
+          const answersTo = kind === 'agent' && l.inReplyTo && answerOf.get(String(l.inReplyTo)) === l ? String(l.inReplyTo) : '';
+          const stepsHere = answersTo ? stepList(answersTo, stepsFor(answersTo)) : null;
+          // while it waits, thinking then the agent's progress, drawn where the answer will appear
+          const waits = kind === 'person' && (state === 'submitted' || state === 'working' || state === 'input-required' || state === 'auth-required'
+            || (state === 'waiting' && lineId === newestId && now < thinkingUntil));
           const question = kind === 'agent' ? all.find(q => String(q.id ?? '') === String(l.inReplyTo ?? '')) : undefined;
           const request = kind === 'agent' ? confirmNow(l, all) : undefined;
+          // an answer whose question the agent still works on may grow: its controls come once it ends, under the whole text,
+          // so they do not slide down with each part and Copy or Retry never act on a part
+          const growing = kind === 'agent' && !!question && ['working', 'submitted'].includes(String(progressOf(String(question.id ?? ''))?.state ?? ''));
           const answer = (verdict: string, reason: string) => {
             if (!request) return;
             const at = id + '/' + request.invocationId;
@@ -459,7 +673,8 @@ export function ChatView({ o, ctx }: { o: ChatOptions; ctx: Ctx }) {
               { answer: { invocationId: request.invocationId, verdict, reason, amendedArguments: '' } });
           };
           return (
-            <div key={lineId || i} className={`line ${kind}`} data-line={lineId}>
+            <Fragment key={lineId || i}>
+            <div className={`line ${kind}`} data-line={lineId}>
               <div className="bubble">
                 <div className="meta"><b>{who}</b> <time className="bma-muted bma-small" dateTime={when?.toISOString()} title={when?.toLocaleString()}>{chatTime(l)}</time></div>
                 {request ? <ConfirmCard c={request} done={answered.get(id + '/' + request.invocationId)} onAnswer={answer} />
@@ -470,8 +685,19 @@ export function ChatView({ o, ctx }: { o: ChatOptions; ctx: Ctx }) {
                 {cites.some(c => !String(c.file ?? '').startsWith(CHAT_FILE)) ? <div className="as-chat-chips"><span className="bma-muted bma-small">Sources:</span> {cites.filter(c => !String(c.file ?? '').startsWith(CHAT_FILE))
                   .map(c => chip(String(c.file ?? ''), c.name || nameOf(String(c.file ?? ''), c.path), 'cite'))}</div> : null}
                 {kind === 'agent' && extras.length ? <div className="as-chat-extras">{extras.map((x, k) => <span key={k}>{x(l, ctx)}</span>)}</div> : null}
-                {kind === 'agent' && (controls.size || o.select) ? (
+                {kind === 'agent' && !request && frame ? (() => {
+                  const links = mapLinks(String(l.text ?? ''), mapNamed);
+                  return links.length ? (
+                    <div className="as-chat-maplinks" role="group" aria-label="View on map">
+                      <span className="bma-muted bma-small">View on map:</span>
+                      {links.map(k => <button key={k.feature.id} type="button" className="bma-pill as-chat-maplink" title={String(k.feature.label ?? k.name)}
+                        aria-label={`View ${k.name} on the map`} onClick={() => frame.focus(k.feature.id)}>{k.name}</button>)}
+                    </div>
+                  ) : null;
+                })() : null}
+                {kind === 'agent' && (controls.size || o.select || stepsHere) && !growing ? (
                   <div className="as-chat-controls">
+                    {stepsHere}
                     {o.select ? (() => {
                       // the answer's Details: the details beside the chat show this answer, a second press the newest again
                       const asked = String(l.inReplyTo || lineId);
@@ -489,29 +715,66 @@ export function ChatView({ o, ctx }: { o: ChatOptions; ctx: Ctx }) {
                   </div>
                 ) : null}
               </div>
-              {kind === 'person' && (state === 'answered' || state === 'completed') && steps.length ? (
+              {kind === 'person' && done && !answerOf.has(lineId) && stepList(lineId, steps) ? (
                 <div className="as-chat-progress as-state-completed">{stepList(lineId, steps)}</div>
               ) : null}
-              {kind === 'person' && state !== 'answered' && state !== 'completed' && state !== 'waiting' ? (
+              {kind === 'person' && (state === 'stopped' || ENDED.includes(state)) ? (
                 <div className={'as-chat-progress as-state-' + state} role="status" aria-live="polite">
                   <span>{state === 'stopped' ? 'The agent stopped' : progressWords(p)}</span>
-                  {steps.length ? stepList(lineId, steps) : null}
-                  {(state === 'working' || state === 'submitted') && controls.has('stop')
-                    ? <button type="button" className="bma-btn" onClick={() => ctx.dispatch('chat.stop', { line: lineId, key: String(l.key ?? '') })}>Stop</button> : null}
-                  {state === 'stopped' || state === 'failed' || state === 'canceled'
-                    ? <button type="button" className="bma-btn" onClick={() => send(String(l.text ?? ''), lineId, attachments)}>Retry</button> : null}
+                  {stepList(lineId, steps)}
+                  <button type="button" className="bma-btn" onClick={() => send(String(l.text ?? ''), lineId, attachments)}>Retry</button>
                 </div>
               ) : null}
             </div>
+            {waits ? replyBubble(lineId, String(p?.agent ?? '') || agent, state === 'waiting' ? thinking : (
+              <div className={'as-chat-progress as-state-' + state} role="status" aria-live="polite">
+                <span>{progressWords(p)}</span>
+                {stepList(lineId, steps)}
+                {(state === 'working' || state === 'submitted') && controls.has('stop')
+                  ? <button type="button" className="bma-btn" onClick={() => ctx.dispatch('chat.stop', { line: lineId, key: String(l.key ?? '') })}>Stop</button> : null}
+              </div>
+            )) : null}
+            </Fragment>
           );
-        }) : <div className="bma-empty">{suggestions.length ? 'No message yet. Tap a suggestion or type below.' : 'No message yet.'}</div>}
+        }) : sent.length ? null : <div className="bma-empty">{suggestions.length ? 'No message yet. Tap a suggestion or type below.' : 'No message yet.'}</div>}
+        {sent.map(x => {
+          const late = now - x.at >= SEND_PATIENCE_MS;
+          return (
+            <Fragment key={x.local}>
+            <div className="line person as-chat-outgoing" data-outgoing={x.local}>
+              <div className="bubble">
+                {/* Sending rides in the meta line, so the bubble keeps its height when the feed carries the line back */}
+                <div className="meta"><b>you</b> <time className="bma-muted bma-small">{chatTime({ at: new Date(x.at).toISOString() } as ChatLine)}</time>
+                  {late ? null : <span className="as-chat-progress as-state-sending" role="status"><span className="as-chat-thinking">Sending<span className="as-chat-dots" aria-hidden="true"><i /><i /><i /></span></span></span>}</div>
+                <div className="text"><PlainText text={x.text} /></div>
+              </div>
+              {late ? (
+                <div className="as-chat-progress as-state-failed" role="status" aria-live="polite">
+                  <span>Not delivered yet</span>
+                  <button type="button" className="bma-btn" onClick={() => {
+                    outbox.current = outbox.current.filter(y => y.local !== x.local);
+                    say(x.text, x.inReplyTo, x.attachments);
+                  }}>Retry</button>
+                </div>
+              ) : null}
+            </div>
+            {/* thinking shows at once under the sent line, in the place the answer takes */}
+            {!late && agent && x === sent.at(-1) ? replyBubble(x.local, agent, thinking) : null}
+            </Fragment>
+          );
+        })}
+      </div>
+      {/* always drawn and of no height, so New messages showing or going moves nothing; it floats over the log's foot */}
+      <div className="as-chat-new">
+        {/* a press keeps the focus where it was (the box, usually), so focusing the button scrolls nothing under the pointer */}
+        {unseen ? <button type="button" className="bma-btn" onMouseDown={e => e.preventDefault()} onClick={() => { stuck.current = true; toEnd(true); }}>New messages<span aria-hidden="true"> ↓</span></button> : null}
       </div>
       {/* one set of suggestions per thread, outside the log and over the Send box: a list stays put as answers arrive and
           is never drawn again under each answer; bound follow-ups change with the newest answer in the same place */}
       {suggestions.length ? (
         <div className="suggestions" role="group" aria-label="suggested questions">
           {suggestions.map(s => <button key={s.text} type="button" className="bma-pill as-chat-suggestion" title={s.words === s.text ? undefined : s.text}
-            data-line={s.line || undefined} onClick={() => send(s.text)}>{s.words}</button>)}
+            data-line={s.line || undefined} onClick={() => say(s.text)}>{s.words}</button>)}
         </div>
       ) : null}
       {pending.length ? (
@@ -525,8 +788,8 @@ export function ChatView({ o, ctx }: { o: ChatOptions; ctx: Ctx }) {
           <label className="bma-btn as-chat-attach">Attach<input type="file" multiple className="as-visually-hidden" aria-label="Attach a file" onChange={e => { if (e.target.files?.length) void upload(e.target.files); e.target.value = ''; }} /></label>
         ) : null}
         <input value={text} onChange={e => { setText(e.target.value); if (e.target.value) drafts.set(id, e.target.value); else drafts.delete(id); }}
-          placeholder={String(o.placeholder || (agent ? `Ask ${agent}` : 'Type a message; an agent that takes it answers'))} aria-label="message" ref={ctx.accessibilityRef} />
-        <button type="submit" className="bma-btn primary">Send</button>
+          placeholder={String(o.placeholder || (agent ? `Ask ${agent}` : 'Type a message; an agent that takes it answers'))} aria-label="message" ref={boxRef} />
+        <button type="submit" className="bma-btn primary" disabled={!text.trim()}>Send</button>
       </form>
     </div>
   );

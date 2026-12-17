@@ -14,10 +14,11 @@ import { IconLayer, PathLayer, PolygonLayer, GeoJsonLayer, ScatterplotLayer, Tex
 import { HeatmapLayer } from '@deck.gl/aggregation-layers';
 import type { Layer, PickingInfo } from '@deck.gl/core';
 import { KeyOrder, TrailBook, headingOf, iconName, iconUrl, labelOf, number, polygonOf, positioned, trailOf, boundsOf, type MapLayer, type Row } from './geo';
-import { anchorOf, clusterPoints, featureBounds, fitPadding, lookOf, pointsOf, positionsOf, type Feature, type MapInsets, type PointItem, type FeatureKindRow, type FeatureLayer } from './features';
+import { anchorOf, stackStep, clusterPoints, featureBounds, fitPadding, lookOf, pointsOf, positionsOf, type Feature, type MapInsets, type PointItem, type FeatureKindRow, type FeatureLayer } from './features';
 export type { MapInsets } from './features';
 import type { BasemapStyle } from './basemaps';
 import { LABEL_PAD, LABEL_SIZE, layoutLabels, rankLabels, type LabelInsets, type PlacedLabel } from './labels';
+import { animates, MovingLayers } from './transitions';
 
 export type { MapLayer, Row } from './geo';
 
@@ -147,6 +148,8 @@ export async function createMap(container: HTMLElement, options: { center?: [num
       const chips: NonNullable<typeof drawn>['chips'] = [];
       const highlighted = new Set(highlight);
       let followAt: [number, number] | undefined;
+      // the points this draw holds, for animates(): a big draw moves its points at once
+      const drawnPoints = layers.reduce((n, l) => n + (hidden.has(l.index) || l.kind === 'heat' || l.kind === 'areas' || l.kind === 'geojson' ? 0 : l.rows.filter(positioned).length), 0);
       for (const l of layers) {
         if (hidden.has(l.index)) continue;
         const id = `bma-${l.index}`;
@@ -190,7 +193,7 @@ export async function createMap(container: HTMLElement, options: { center?: [num
         const data = ordered.map(o => ({ key: o.key, row: o.row, position: [number(o.row.lon)!, number(o.row.lat)!] as [number, number], heading: headingOf(o.row, o.previous, l.heading), label: labelOf(l, o.row), lit: highlighted.has(o.key) }));
         if (follow) { const f = data.find(d => d.key === follow); if (f) followAt = f.position; }
         const size = l.size && l.size > 0 ? l.size : 28;
-        const t = transition > 0 ? { getPosition: { duration: transition, easing: ease }, getAngle: { duration: Math.min(transition, 400) } } : undefined;
+        const t = transition > 0 && animates(data.length, drawnPoints) ? { getPosition: { duration: transition, easing: ease }, getAngle: { duration: Math.min(transition, 400) } } : undefined;
         const lit = data.filter(d => d.lit);
         if (lit.length) deck.push(new ScatterplotLayer({ id: id + '-ring', data: lit, getPosition: (d: { position: [number, number] }) => d.position, getRadius: size * 0.75, radiusUnits: 'pixels', stroked: true, filled: true, getFillColor: [...color, 50] as never, getLineColor: WHITE, getLineWidth: 2, lineWidthUnits: 'pixels', transitions: t ? { getPosition: t.getPosition } : undefined }));
         if (l.kind === 'icons') {
@@ -254,6 +257,8 @@ export interface GeoDrawOptions {
   /** The look's status colours, for the severity rings. */
   status: Record<string, string>;
   onSelect: (id: string | undefined) => void;
+  /** The person dragged, zoomed or rotated the map themselves (a following map stops following, 2026-12-17). */
+  onUserMove?: () => void;
   /** The areas the layout's windows watch, outlined in the accent (a watchbox's area). */
   overlays?: ReadonlyArray<{ key: string; geometry: { type: string; coordinates: unknown }; label: string }>;
   accent?: string;
@@ -325,9 +330,33 @@ export async function createGeoMap(container: HTMLElement, options: { view: GeoV
   });
   map.addControl(overlay as unknown as maplibregl.IControl);
   const orders = new Map<number, Map<string, number>>();
+  const moving = new MovingLayers();
+  // a click selects the topmost feature under it; another click at the same spot over the same features selects the next
+  // one down, and after the last the topmost again (the owner, 2026-12-17: a marker, the hex under it, the busy area
+  // around them), so every feature stacked there can be read in the details window
+  let cycle: { x: number; y: number; ids: string[]; i: number } | undefined;
+  const clickAt = (info: PickingInfo) => {
+    if (!last) return true;
+    const known = new Set(last.layers.flatMap(l => l.features.map(f => f.id)));
+    const idOf = (o: unknown) => { const x = o as { id?: unknown; properties?: { id?: unknown } } | null; const v = x?.properties?.id ?? x?.id; return typeof v === 'string' && known.has(v) ? v : undefined; };
+    let stack: string[] = [];
+    try { stack = overlay.pickMultipleObjects({ x: info.x, y: info.y, radius: 3, depth: 12 }).map(p => idOf(p.object)).filter((v): v is string => Boolean(v)); } catch { /* picking not ready */ }
+    stack = stack.filter((v, i) => stack.indexOf(v) === i);
+    const own = idOf(info.object);
+    if (!stack.length && own) stack = [own];
+    if (!stack.length) return true;
+    cycle = stackStep(cycle, info.x, info.y, stack);
+    last.options.onSelect(cycle.ids[cycle.i]);
+    return true;
+  };
   const listeners = new Set<(v: GeoView) => void>();
   const view = (): GeoView => { const c = map.getCenter(); return { center: [c.lng, c.lat], zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() }; };
   map.on('moveend', () => listeners.forEach(l => l(view())));
+  // a move the person makes (a drag, a wheel or pinch zoom, a rotation) carries the input event; the map's own flights do not
+  const byPerson = (e: { originalEvent?: unknown }) => { if (e.originalEvent) last?.options.onUserMove?.(); };
+  map.on('dragstart', byPerson); map.on('zoomstart', byPerson); map.on('rotatestart', byPerson);
+  // the followed feature's place as last centred: the map centres again only when it moves, never on a redraw alone
+  let followedAt: string | undefined;
   // the labels of the last draw (./labels): placed again when a move ends or the hovered point changes, the layers under
   // them left as they are
   const font = fontOf(container);
@@ -389,6 +418,7 @@ export async function createGeoMap(container: HTMLElement, options: { view: GeoV
     const deck: Layer[] = [];
     const zoom = map.getZoom();
     const t = o.transition > 0 ? { getPosition: { duration: o.transition, easing: ease } } : undefined;
+    const drawnPoints = layers.reduce((n, l) => n + (o.hidden.has(l.index) ? 0 : pointsOf(l.features).length), 0);
     const statusRgb = (s?: string) => (s && s !== 'info' && o.status[s] ? rgb(o.status[s]) : undefined);
     let selectedFeature: Feature | undefined;
     const chips: NonNullable<typeof drawn>['chips'] = [];
@@ -415,7 +445,7 @@ export async function createGeoMap(container: HTMLElement, options: { view: GeoV
           getFillColor: ((d: { id: string }) => { const k = looks.get(d.id)!; return [...rgb(k.fill), Math.round(k.opacity * 255)]; }) as never,
           getLineColor: ((d: { id: string }) => rgb(looks.get(d.id)!.stroke)) as never,
           getLineWidth: ((d: { id: string }) => looks.get(d.id)!.width) as never,
-          onClick: (info: PickingInfo) => { if (info.object) o.onSelect(String((info.object as { id: string }).id)); return true; },
+          onClick: clickAt,
           updateTriggers: { getFillColor: [looks], getLineColor: [looks], getLineWidth: [looks] },
         }));
       }
@@ -433,24 +463,26 @@ export async function createGeoMap(container: HTMLElement, options: { view: GeoV
       }
       const pts = ordered(l.index, points);
       const data = pts.map(f => ({ id: f.partOf, key: l.index + '|' + f.key, at: f.at, position: [(f.geometry.coordinates as number[])[0], (f.geometry.coordinates as number[])[1]] as [number, number], look: looks.get(f.partOf)!, label: f.label, severity: f.severity }));
+      // only a layer whose points move animates, and not a big one or in a big draw (./transitions)
+      const lt = t && moving.see(id, data, drawnPoints) ? t : undefined;
       const halos = hueOf?.size ? data.filter(d => hueOf.has(d.id)) : [];
       if (halos.length) deck.push(new ScatterplotLayer({ id: id + '-halo', data: halos, getPosition: (d: { position: [number, number] }) => d.position, getRadius: (d: { look: { size: number; icon: string } }) => (d.look.icon ? d.look.size * 0.55 : Math.max(3, d.look.size / 4)) + 3, radiusUnits: 'pixels',
-        getFillColor: [...WHITE, 230] as never, transitions: t }));
+        getFillColor: [...WHITE, 230] as never, transitions: lt }));
       const rings = data.filter(d => statusRgb(d.severity));
-      if (rings.length) deck.push(new ScatterplotLayer({ id: id + '-severity', data: rings, getPosition: (d: { position: [number, number] }) => d.position, getRadius: (d: { look: { size: number } }) => d.look.size * 0.62, radiusUnits: 'pixels', stroked: true, filled: false, getLineColor: ((d: { severity?: string }) => statusRgb(d.severity)) as never, getLineWidth: 2, lineWidthUnits: 'pixels', transitions: t, opacity }));
+      if (rings.length) deck.push(new ScatterplotLayer({ id: id + '-severity', data: rings, getPosition: (d: { position: [number, number] }) => d.position, getRadius: (d: { look: { size: number } }) => d.look.size * 0.62, radiusUnits: 'pixels', stroked: true, filled: false, getLineColor: ((d: { severity?: string }) => statusRgb(d.severity)) as never, getLineWidth: 2, lineWidthUnits: 'pixels', transitions: lt, opacity }));
       const icons = data.filter(d => d.look.icon);
       const dots = data.filter(d => !d.look.icon);
-      const select = (info: PickingInfo) => { if (info.object) o.onSelect((info.object as { id: string }).id); return true; };
+      const select = clickAt;
       // a hovered point shows its label, whatever the others' rank
       const hover = (info: PickingInfo) => { const k = (info.object as { key?: string } | undefined)?.key; if (k !== hovered) { hovered = k; relabel(); } };
       if (dots.length) deck.push(new ScatterplotLayer({ id: id + '-dots', data: dots, getPosition: (d: { position: [number, number] }) => d.position, getRadius: (d: { look: { size: number } }) => Math.max(3, d.look.size / 4), radiusUnits: 'pixels', stroked: true,
-        getFillColor: ((d: { look: { color: string } }) => rgb(d.look.color)) as never, getLineColor: options.dark ? [10, 10, 10] : WHITE, getLineWidth: 1, lineWidthUnits: 'pixels', pickable: true, onClick: select, onHover: hover, transitions: t, opacity,
+        getFillColor: ((d: { look: { color: string } }) => rgb(d.look.color)) as never, getLineColor: options.dark ? [10, 10, 10] : WHITE, getLineWidth: 1, lineWidthUnits: 'pixels', pickable: true, onClick: select, onHover: hover, transitions: lt, opacity,
         updateTriggers: { getFillColor: [looks] } }));
       if (icons.length) deck.push(new IconLayer({ id: id + '-icons', data: icons, getPosition: (d: { position: [number, number] }) => d.position,
         getIcon: ((d: { look: { icon: string } }) => { const name = iconName(d.look.icon); return { url: iconUrl(name), width: 64, height: 64, mask: true, id: name }; }) as never,
         getSize: (d: { look: { size: number } }) => d.look.size, sizeUnits: 'pixels', getColor: ((d: { look: { color: string } }) => rgb(d.look.color)) as never,
         getAngle: ((d: { look: { icon: string; heading?: number } }) => (d.look.icon === 'dot' || d.look.icon === 'pin' || d.look.heading === undefined ? 0 : 360 - d.look.heading)) as never,
-        pickable: true, onClick: select, onHover: hover, transitions: t, opacity, updateTriggers: { getColor: [looks] } }));
+        pickable: true, onClick: select, onHover: hover, transitions: lt, opacity, updateTriggers: { getColor: [looks] } }));
       // labels as chips where they can be read (past zoom 11, or a layer of a few hundred points), and of those the ones
       // that fit without overlapping, by rank (./labels); the selected feature's on the accent
       // a layer's labels kept to some features (its labels' filter), or to none while its windows are open, leave the
@@ -459,7 +491,7 @@ export async function createGeoMap(container: HTMLElement, options: { view: GeoV
       const labelled = data.filter(d => d.label && (zoom >= 11 || data.length <= 300))
         .map(d => ({ key: d.key, position: d.position, label: d.label, dy: d.look.size * 0.6, lit: d.id === o.selected, severity: d.severity, at: d.at,
           ...(quietAll || (l.labelIds && !l.labelIds.has(d.id)) ? { quiet: true } : {}) }));
-      if (labelled.length) { chips.push({ id: id + '-labels', data: labelled, transitions: t }); ranks.push(...labelled); }
+      if (labelled.length) { chips.push({ id: id + '-labels', data: labelled, transitions: lt }); ranks.push(...labelled); }
       // named non-hex polygons (e.g. saved fences) show a label chip at their anchor unless the layer is a faint extent outline
       const polyChips: Chip[] = shapes.filter(f => !f.hex && f.label && (f.geometry.type === 'Polygon' || f.geometry.type === 'MultiPolygon') && (looks.get(f.id)?.opacity ?? 0) > 0.05)
         .flatMap(f => {
@@ -501,8 +533,11 @@ export async function createGeoMap(container: HTMLElement, options: { view: GeoV
     if (o.follow) {
       const f = layers.flatMap(l => l.features).find(x => x.id === o.follow);
       const at = f && anchorOf(f);
-      if (at) map.easeTo({ center: at, duration: o.transition, easing: ease });
-    }
+      // the owner, 2026-12-17: every redraw (a click, a selection) re-centred on the followed feature, snapping the map back
+      const sig = at ? o.follow + '@' + at[0] + ',' + at[1] : undefined;
+      if (at && sig !== followedAt) map.easeTo({ center: at, duration: o.transition, easing: ease });
+      followedAt = sig;
+    } else followedAt = undefined;
   }
   return {
     setFeatures: draw,

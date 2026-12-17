@@ -39,7 +39,7 @@ export const Visualize = define<VisualizeProps>('Visualize', ({ props, ctx }) =>
   const onMark = useMemo(() => (markAction ? (scope: MarkScope) => { void ctx.act(markAction, scope as unknown as Record<string, unknown>); } : undefined), [ctx, markAction]);
   if (props.mark === 'heatmap') return <HeatmapView props={props} ctx={ctx} rows={rows} state={state} path={path} />;
   return <VisualizeView spec={spec} rows={rows} hues={tokens.color.categorical} title={props.title} unit={props.unit} tableMode={props.table === 'below' ? 'below' : 'toggle'}
-    state={state} path={path} stack={props.stack === true} dim={dim} onMark={onMark} tools={<ExportControls ctx={ctx} binding={path} formats={props.export} name={props.title} />}
+    state={state} path={path} stack={props.stack === true} dim={dim} onMark={onMark} tools={<ExportControls ctx={ctx} binding={path} formats={props.export} name={props.title} filterBy={props.filterBy} />}
     note={<SourceNote ctx={ctx} rows={path} />} />;
 });
 

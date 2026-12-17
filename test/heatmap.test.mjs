@@ -322,3 +322,13 @@ test('2,000 hex rows filtered and coloured within a frame budget: a measurement 
   assert.equal(run(1).features.length, 500);
   assert.ok(median < 50, `under the limit: ${median.toFixed(1)} ms`);
 });
+
+test('a hex card\'s titles carry the layer\'s help, so the card explains each one (owner, 2026-12-17)', async () => {
+  const hex = ui.hexOf(39.74, -104.99, 225);
+  const rows = [{ hex, score: 0.8, when: 'Wednesday 21:00', place: 'X1' }];
+  const [layer] = ui.featureLayers([{ path: '/h', label: 'Activity', hexes: { id: 'hex', value: 'score', size: 225, label: 'place',
+    card: [{ key: 'when', title: 'When' }, { key: 'score', title: 'Score', help: 'How much busier this hour is than the place\'s usual hour, 0 to 1.' }] } }], () => rows, ['#111111'], ['#eeeeee', '#111111']);
+  const f = layer.features[0];
+  assert.deepEqual(Object.keys(f.properties), ['When', 'Score']);
+  assert.deepEqual(f.help, { Score: 'How much busier this hour is than the place\'s usual hour, 0 to 1.' }, 'only the titles the layer explains');
+});

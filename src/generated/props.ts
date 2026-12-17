@@ -493,7 +493,7 @@ export interface TimelineStripProps {
   [extra: string]: unknown;
 }
 
-/** agentspaces-widgets: The one agentic chat: a thread of ChatMessage rows as bubbles, the agent named over it, suggestions, a Send box, drafts kept across redraws, times in the viewer's zone, the visitor's own thread; a progress line and the agent's steps from the line's ChatProgress in the A2A task words, and 'the agent stopped' with Retry when it lapses while working; Markdown answers with code blocks that copy; attachment and citation chips; the controls copy, retry, stop and feedback as actions. */
+/** agentspaces-widgets: The one agentic chat: a thread of ChatMessage rows as bubbles, the agent named over it, suggestions, a Send box, drafts kept across redraws, times in the viewer's zone, the visitor's own thread; a progress line and the agent's steps from the line's ChatProgress in the A2A task words, the agent's reason (its message) when a line fails, is rejected or waits for the person's input or sign-in, and 'the agent stopped' with Retry when it lapses while working; Markdown answers with code blocks that copy; attachment and citation chips; the controls copy, retry, stop and feedback as actions. */
 export interface ChatProps {
   id: string;
   component: "Chat";
@@ -577,7 +577,7 @@ export interface ConversationListProps {
 export interface GeoMapProps {
   id: string;
   component: "GeoMap";
-  layers: Array<{ path: string; kind?: string; label?: string; style?: { color?: string; fill?: string; stroke?: string; opacity?: number; width?: number; size?: number; heading?: number; icon?: "dot" | "pin" | "truck" | "van" | "car" | "plane" | "ship" | "person" | "arrow" }; cluster?: { below?: number }; pick?: { by: string; show: "picked" | "all"; fit?: boolean }; hexes?: { id: string; value: string; size?: number; label?: string; card?: Array<{ key: string; title: string }> }; filter?: { path: string; match: string | Array<string> }; labels?: { filter?: { path: string; match: string | Array<string> }; hideWhileOpen?: Array<string> }; fitNew?: boolean }>;   // the feature layers, drawn in order (the first at the bottom)
+  layers: Array<{ path: string; kind?: string; label?: string; style?: { color?: string; fill?: string; stroke?: string; opacity?: number; width?: number; size?: number; heading?: number; icon?: "dot" | "pin" | "truck" | "van" | "car" | "plane" | "ship" | "person" | "arrow" }; cluster?: { below?: number }; pick?: { by: string; show: "picked" | "all"; fit?: boolean; once?: boolean }; hexes?: { id: string; value: string; size?: number; label?: string; card?: Array<{ key: string; title: string; help?: string }> }; filter?: { path: string; match: string | Array<string> }; labels?: { filter?: { path: string; match: string | Array<string> }; hideWhileOpen?: Array<string> }; fitNew?: boolean }>;   // the feature layers, drawn in order (the first at the bottom)
   kinds?: string;   // a path to the app's FeatureKind entries: each kind's legend name, default style, and the fields its card shows first
   home?: { center?: Array<number>; zoom?: number };   // the view the map opens on and returns to with Home
   basemap?: string;   // a basemap the renderer knows by name (osm, osm-dark, plain, or one its host registers); empty for the look's default
@@ -589,6 +589,7 @@ export interface GeoMapProps {
   timeSlider?: boolean;   // a slider over the features' times: the map shows the features of a window that ends where the person drags it
   legend?: boolean;
   legendToggle?: { label?: string; hidden?: boolean };   // a button that shows or hides the legend's layer entries (each layer's swatch, name and count), so a map of many layers keeps its foot clear: in a GeoLayout it draws as the last item of the bar's menu, its label under the chart icon; elsewhere at the start of the legend. It is a toggle (pressed while the entries show) that names the entries it controls; the person's choice is kept per page in the browser and wins over hidden. The legend's Picked group, Home, Table and its notes stay either way, and an entry still hides or shows its own layer. A map with legend false draws no toggle.
+  related?: { kind: string; label?: string; near?: number };   // a toggle on the details card (the map's own window, or a FeatureCard naming this map) that shows and hides the features of a kind related to the one shown, such as its alerts: those sharing its pick key (the same layer property, or the key as a whole word in one of their texts), those inside its area or within near meters of it, and those linked to or from it; the serious first, then the newest; a click on one selects it and centers the map on it
   table?: boolean;   // a table view of each layer's features, the dataviz rule
   transition?: number;   // milliseconds a point takes from its previous position to its newest
   "@catalogId"?: string;
@@ -597,7 +598,7 @@ export interface GeoMapProps {
   [extra: string]: unknown;
 }
 
-/** agentspaces-geo: The details of the map's selected feature: its label, kind, severity, how long ago it was observed, and its properties, the fields its kind names first, every value drawn as text; Centre, Follow, Copy id, and Ask, which puts About <label> (<id>) in a chat's box; it follows the feature's updates and says when the feature is gone. */
+/** agentspaces-geo: The details of the map's selected feature: its label, kind, severity, how long ago it was observed, and its properties, the fields its kind names first, every value drawn as text; Center, Follow, Copy id, and Ask, which puts About <label> (<id>) in a chat's box; it follows the feature's updates and says when the feature is gone. */
 export interface FeatureCardProps {
   id: string;
   component: "FeatureCard";
@@ -636,7 +637,7 @@ export interface WatchboxProps {
   area?: Array<number>;   // a box [west, south, east, north] the watchbox watches
   areaFeature?: string;   // the id of a polygon feature the watchbox watches, at its path or at areaPath
   areaPath?: string;   // where the area's polygon feature is, when it is not at the watchbox's path
-  actions?: Array<{ name: string; label: string; pick?: { from: string }; open?: { page: string; tab?: string } }>;   // row actions, dispatched with the feature's id and kind; an action with pick sets the pick set instead
+  actions?: Array<{ name: string; label: string; pick?: { from: string }; open?: { page: string; tab?: string }; done?: string }>;   // row actions, dispatched with the feature's id and kind; an action with pick sets the pick set instead
   expectSeconds?: number;   // how often the feed is expected to change; past twice this the watchbox says the feed stopped
   done?: { field: string; keep?: Array<string> };   // rows that are dealt with: a row whose feature property field is truthy is drawn calmer (muted, its severity ring outlined rather than filled), shows the property's value on its meta line, and keeps only the row actions named in keep (none when keep is absent)
   emptyText?: string;   // what the watchbox says while it lists nothing, in place of "All quiet. Nothing yet. Waiting for <label>."
@@ -734,7 +735,7 @@ export interface StepperProps {
   [extra: string]: unknown;
 }
 
-/** agentspaces-work: Cards in lanes by a field's value, with work-in-progress limits, card metadata, a keyboard and menu move (Move to lane) and pointer drag; a move runs moveAction with {id, fromLane, toLane, position, rev} (the listbox pattern). */
+/** agentspaces-work: Cards in lanes by a field's value, with work-in-progress limits, card metadata, a keyboard and menu move (Move to lane) and pointer drag; a move runs moveAction with {id, fromLane, toLane, position, rev} (the listbox pattern). A press selects a card; cardAction runs from the selected card's Open control, a double click or Enter. A lane's head runs laneAction with {field, value, label}, such as toggleFilter, so the page's other views follow the lane. */
 export interface BoardProps {
   id: string;
   component: "Board";
@@ -749,6 +750,7 @@ export interface BoardProps {
   revField?: string;
   moveAction?: unknown;   // an A2UI 1.0 action: an event for the agent, or a functionCall (a client function such as toggleFilter or sequence); relative @path bindings in it resolve against the item it acts on
   cardAction?: unknown;   // an A2UI 1.0 action: an event for the agent, or a functionCall (a client function such as toggleFilter or sequence); relative @path bindings in it resolve against the item it acts on
+  laneAction?: unknown;   // an A2UI 1.0 action: an event for the agent, or a functionCall (a client function such as toggleFilter or sequence); relative @path bindings in it resolve against the item it acts on; a lane's head runs it with {field, value, label}
   filterBy?: Array<string>;   // the page filters (/_page/filters/<field>) this view follows: rows whose field a filter does not admit are dimmed (a chart) or left out (a table, a board, a calendar, a figure)
   title?: string;
   "@catalogId"?: string;
@@ -757,7 +759,7 @@ export interface BoardProps {
   [extra: string]: unknown;
 }
 
-/** agentspaces-work: Dated rows in month, week, day and agenda views, coloured by category from the look, with keyboard date navigation, slot and event selection, and rescheduling by drag or menu. Times are stored in UTC and shown in the viewer's zone; a date field carries no zone (the grid pattern). */
+/** agentspaces-work: Dated rows in month, week, day and agenda views, coloured by category from the look, with keyboard date navigation, slot and event selection, and rescheduling by drag or menu. The week and the day are a grid of hour slots (arrow keys between slots, Enter runs slotAction with the slot's {start, end}); a month day's "+N more" opens that day. A category of the legend runs categoryAction with {field, value}, such as toggleFilter. Times are stored in UTC and shown in the viewer's zone; a date field carries no zone (the grid pattern). */
 export interface CalendarProps {
   id: string;
   component: "Calendar";
@@ -774,6 +776,7 @@ export interface CalendarProps {
   eventAction?: unknown;   // an A2UI 1.0 action: an event for the agent, or a functionCall (a client function such as toggleFilter or sequence); relative @path bindings in it resolve against the item it acts on
   slotAction?: unknown;   // an A2UI 1.0 action: an event for the agent, or a functionCall (a client function such as toggleFilter or sequence); relative @path bindings in it resolve against the item it acts on
   moveAction?: unknown;   // an A2UI 1.0 action: an event for the agent, or a functionCall (a client function such as toggleFilter or sequence); relative @path bindings in it resolve against the item it acts on
+  categoryAction?: unknown;   // an A2UI 1.0 action: an event for the agent, or a functionCall (a client function such as toggleFilter or sequence); relative @path bindings in it resolve against the item it acts on; a category of the legend runs it with {field, value}
   filterBy?: Array<string>;   // the page filters (/_page/filters/<field>) this view follows: rows whose field a filter does not admit are dimmed (a chart) or left out (a table, a board, a calendar, a figure)
   title?: string;
   "@catalogId"?: string;

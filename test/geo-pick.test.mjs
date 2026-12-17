@@ -264,3 +264,12 @@ test('in a GeoLayout a select table, a watchbox\'s pick and the map share one se
   assert.equal(localStorage.getItem('agentspaces-geo:windows:walks-1')?.includes('Walker') ?? false, false, 'the layout keeps its windows, never the picks');
   await unmount();
 });
+
+test('a pick layer of once false draws its picked lines whatever another layer draws for the key (owner, 2026-12-17: who travels with a device)', () => {
+  const data = { routes: [line('route-k', 'track.device.route', 'Walker K', -3.0)], links: [line('link-k-12', 'track.device.with', 'Walker K', -3.01)] };
+  const specs = (once) => [{ path: '/routes', kind: 'track.device.route', label: 'Routes', pick: { by: 'who', show: 'picked' } },
+    { path: '/links', kind: 'track.device.with', label: 'Travelling together', pick: { by: 'who', show: 'picked', ...(once === undefined ? {} : { once }) } }];
+  const drawn = (once) => ui.applyPicks(ui.featureLayers(specs(once), p => data[p.slice(1)], HUES), ['Walker K'], HUES).layers.flatMap(l => l.features.map(f => f.id));
+  assert.deepEqual(drawn(undefined), ['route-k'], 'by default a key\'s line draws once');
+  assert.deepEqual(drawn(false), ['route-k', 'link-k-12'], 'once false: the links draw beside the route');
+});

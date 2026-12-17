@@ -7,13 +7,18 @@
 // past it. A person moves a card three ways, so drag is never the only one: the "Move to lane" menu for the selected
 // card, Ctrl (or Cmd) with the left and right arrows, and pointer drag onto a lane. A move runs moveAction with
 // {id, fromLane, toLane, position, rev}; the board does not move the card itself, the data that comes back does.
-// The arrows move the selection within a lane and across lanes, Enter runs cardAction. Below 640 px of its own width the
-// board shows one lane at a time with a lane switcher. Cards the page filters do not admit (filterBy) are left out.
+// A press (a click or a tap) only selects a card, so a touch user picks a card and moves it through the menu without
+// leaving the page; cardAction (which often opens another page) runs from the Open control for the selected card, a
+// double click, or Enter. The arrows move the selection within a lane and across lanes. With laneAction, a lane's head is
+// a button that runs it with {field, value, label}: toggleFilter there makes the board a source of the page's
+// cross-filter, pressed while its filter holds the lane. Below 640 px of its own width the board shows one lane at a
+// time with a lane switcher. Cards the page filters do not admit (filterBy) are left out. A drag carries the card's id
+// as text/plain (Firefox starts no drag without data), and a drop reads it when the drag began elsewhere.
 // How the cards' source stands, when its host writes <rows>Status (offline, stale and how old), shows under the tools.
 import { useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
 import { define, fmt, useRows } from '../../renderer/implementation';
 import type { BoardProps } from '../../generated/props';
-import { useFilteredRows } from '../../viz/crossfilter';
+import { useFilteredRows, useFilters } from '../../viz/crossfilter';
 import { SourceNote } from '../../viz/status';
 
 type Row = Record<string, unknown>;
@@ -67,10 +72,19 @@ export const Board = define<BoardProps>('Board', ({ props, ctx }) => {
       for (let l = lane + step; l >= 0 && l < lanes.length; l += step) if (cardsOf(l).length) { focusCard(l, index); return; }
     } else if (e.key === 'Home') { e.preventDefault(); focusCard(lane, 0); }
     else if (e.key === 'End') { e.preventDefault(); focusCard(lane, list.length - 1); }
-    else if (e.key === 'Enter' && props.cardAction) { e.preventDefault(); void ctx.act(props.cardAction, card); }
+    else if (e.key === 'Enter' && props.cardAction) { e.preventDefault(); open(card); }
   };
   const drag = useRef<Row | null>(null);
-  const onDrop = (e: DragEvent, to: number) => { e.preventDefault(); if (drag.current) move(drag.current, to); drag.current = null; };
+  const onDrop = (e: DragEvent, to: number) => {
+    e.preventDefault();
+    const id = drag.current ? idOf(drag.current) : e.dataTransfer?.getData('text/plain') ?? '';
+    const card = drag.current ?? rows.find(r => idOf(r) === id);
+    if (card) move(card, to);
+    drag.current = null;
+  };
+  const open = (card: Row | undefined) => { if (card && props.cardAction) void ctx.act(props.cardAction, card); };
+  // the lane filter laneAction toggles, so a lane whose filter holds it shows as pressed
+  const laneFilter = useFilters(props.laneAction && laneField ? [laneField] : undefined)[laneField] ?? [];
   const badgeFields = Array.isArray(props.badgeFields) ? props.badgeFields.slice(0, 4) : [];
   return (
     <div className="as-board-host" data-component="Board">
@@ -95,6 +109,8 @@ export const Board = define<BoardProps>('Board', ({ props, ctx }) => {
             </ul>
           ) : null}
         </span>
+        {props.cardAction ? <button type="button" className="bma-btn as-board-open" disabled={!selected} onClick={() => open(selected)}
+          aria-label={selected ? `Open ${String(selected[props.titleField ?? ''] ?? idOf(selected))}` : 'Open'}>Open</button> : null}
       </div>
       <SourceNote ctx={ctx} rows={props.rows} />
       <div className="as-board">
@@ -104,7 +120,10 @@ export const Board = define<BoardProps>('Board', ({ props, ctx }) => {
           const head = `${laneLabel(li)}, ${list.length} card${list.length === 1 ? '' : 's'}${typeof l.wip === 'number' ? `, limit ${l.wip}${over ? ', over the limit' : ''}` : ''}`;
           return (
             <section key={l.value} className={'as-board-lane' + (li === shown ? ' shown' : '') + (over ? ' over' : '')} onDragOver={e => e.preventDefault()} onDrop={e => onDrop(e, li)}>
-              <h4 className="as-board-lane-head"><span>{laneLabel(li)}</span>
+              <h4 className="as-board-lane-head">{props.laneAction
+                ? <button type="button" className="as-board-lane-btn" aria-pressed={laneFilter.some(v => String(v) === l.value)}
+                    onClick={() => void ctx.act(props.laneAction, { field: laneField, value: l.value, label: laneLabel(li) })}>{laneLabel(li)}</button>
+                : <span>{laneLabel(li)}</span>}
                 <span className={'as-badge ' + (over ? 'as-tone-warning' : 'as-tone-neutral')}>{list.length}{typeof l.wip === 'number' ? ` / ${l.wip}` : ''}{over ? ' over the limit' : ''}</span></h4>
               <ul role="listbox" aria-label={head} className="as-board-cards">
                 {list.map((r, i) => {
@@ -112,8 +131,8 @@ export const Board = define<BoardProps>('Board', ({ props, ctx }) => {
                   const on = sel.lane === li && sel.index === i;
                   return (
                     <li key={id || i} ref={el => { options.current.set(id, el); }} role="option" aria-selected={on} tabIndex={on || (i === 0 && !(sel.lane === li)) ? 0 : -1}
-                      className={'as-board-card' + (on ? ' selected' : '')} draggable onDragStart={() => { drag.current = r; }}
-                      onFocus={() => setSel({ lane: li, index: i })} onClick={() => { setSel({ lane: li, index: i }); if (props.cardAction) void ctx.act(props.cardAction, r); }} onKeyDown={e => onKey(e, li, i, r)}>
+                      className={'as-board-card' + (on ? ' selected' : '')} draggable onDragStart={e => { drag.current = r; if (e.dataTransfer) { e.dataTransfer.setData('text/plain', id); e.dataTransfer.effectAllowed = 'move'; } }} onDragEnd={() => { drag.current = null; }}
+                      onFocus={() => setSel({ lane: li, index: i })} onClick={() => { setSel({ lane: li, index: i }); setShown(li); }} onDoubleClick={() => open(r)} onKeyDown={e => onKey(e, li, i, r)}>
                       <span className="as-board-card-title">{fmt(r[props.titleField ?? ''] ?? id)}</span>
                       {props.subtitleField ? <span className="as-board-card-sub bma-muted">{fmt(r[props.subtitleField])}</span> : null}
                       {badgeFields.length ? <span className="as-board-card-badges">{badgeFields.map(b => (r[b] === undefined || r[b] === null || r[b] === '' ? null : <span key={b} className="as-badge as-tone-neutral">{fmt(r[b])}</span>))}</span> : null}

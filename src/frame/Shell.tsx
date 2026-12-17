@@ -5,8 +5,9 @@
 // The composable shell: navigation (tabs, a rail, a top bar or a bottom bar) around pages, each page drawn whole or
 // through its own layout (a grid of surfaces, or a master beside its detail), overlays (a drawer or a modal over the
 // page) the client functions open, and the URL state the design names. The rail becomes a bottom bar where the shell is
-// narrower than 768 px. Every part sizes itself to the shell's box, which sizes itself to its container: nothing is fixed
-// to the window, so the shell draws the same full page, in a studio's preview and in an MCP App's frame.
+// narrower than 768 px (the stylesheet's as-shell container query; no script measures it). Every part sizes itself to
+// the shell's box, which sizes itself to its container: nothing is fixed to the window, so the shell draws the same full
+// page, in a studio's preview and in an MCP App's frame.
 //
 // The pages the navigation names are drawn in place and stay mounted, so a page a person left keeps its stream. A page
 // a layout composes (a grid's area, a master or a detail) is drawn by that layout only. Any other surface is drawn when
@@ -31,8 +32,6 @@ export interface ShellSpec { nav?: ShellNav; urlState?: UrlStateSpec }
 /** A layout a page may have of its own. */
 export type PageLayout = GridLayoutSpec | MasterDetailSpec;
 export const SHELL_NAV_KINDS = ['tabs', 'rail', 'topbar', 'bottom-bar'] as const;
-/** The width below which a rail draws as a bottom bar. */
-export const RAIL_NARROW = 768;
 
 export interface ShellProps {
   surfaces: readonly string[];

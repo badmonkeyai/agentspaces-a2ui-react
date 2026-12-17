@@ -9,10 +9,14 @@
 // An action's context may bind values ({"@path": "/record/0/_key"}): they are read when the action runs, as an event's
 // are, so the action names the record the page shows. What came of the press, as its host writes it at
 // /form/<toolbar id>/_outcome, shows beside the buttons in words: done, waiting for an approval, or refused and why.
+// A press waits for its answer (../../viz/pending): the pressed button shows it is working and waits until the page's
+// data changes, an outcome other than passed-on comes (refused, awaiting an approval), or PENDING_MS passes; "Done."
+// shows once it has. The other buttons stay free (Kismet demo audit, 2026-12-16).
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { define, useData, type Ctx } from '../../renderer/implementation';
 import type { ToolbarProps } from '../../generated/props';
 import { outcomeLine, useOutcome } from '../../viz/outcome';
+import { usePending } from '../../viz/pending';
 
 type Confirm = { title: string; text?: string; yes?: string; no?: string };
 type Action = { label?: unknown; action: string; primary?: unknown; context?: unknown; confirm?: Confirm };
@@ -30,16 +34,22 @@ export const Toolbar = define<ToolbarProps>('Toolbar', ({ props, ctx }) => {
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
   const outcome = useOutcome(ctx, props.id);
   const [sentAt, setSentAt] = useState<number | null>(null);
+  const { pendingKey, start, stop } = usePending(ctx);
   // the context's bindings resolve as an event's do (web_core reads each {"@path"} from the data model as it runs)
-  const run = (a: Action) => {
+  const run = (a: Action, i: number) => {
     setSentAt(outcome?.n ?? 0);
+    start(String(i));
     void ctx.act({ event: { name: a.action, context: a.context && typeof a.context === 'object' && !Array.isArray(a.context) ? a.context : {} } });
   };
   const answer = sentAt !== null && outcome && outcome.n > sentAt ? outcome : undefined;
   const said = answer ? outcomeLine(answer, 'Done.') : undefined;
+  // an outcome that is an answer in itself (refused, awaiting an approval) ends the wait at once, with its words
+  const final = Boolean(answer && answer.state !== 'saved' && answer.state !== 'unknown');
+  useEffect(() => { if (final && pendingKey !== null) stop(); }, [final, answer?.n]); // eslint-disable-line react-hooks/exhaustive-deps
+  const waiting = pendingKey !== null;
   const close = (i: number, yes: boolean) => {
     setAsking(null);
-    if (yes) run(actions[i]);
+    if (yes) run(actions[i], i);
     // the focus goes back to the button that asked
     setTimeout(() => buttons.current[i]?.focus(), 0);
   };
@@ -47,12 +57,13 @@ export const Toolbar = define<ToolbarProps>('Toolbar', ({ props, ctx }) => {
   return (
     <div className="bma-toolbar" data-component="Toolbar" role="toolbar" aria-label={String(props.title ?? 'actions')}>
       {props.title ? <b>{String(props.title)}</b> : null}
-      {actions.map((a, i) => <button type="button" key={i} ref={el => { buttons.current[i] = el; }} className={`bma-btn${a.primary ? ' primary' : ''}`}
+      {actions.map((a, i) => { const mine = pendingKey === String(i); return <button type="button" key={i} ref={el => { buttons.current[i] = el; }}
+        className={`bma-btn${a.primary ? ' primary' : ''}${mine ? ' as-working' : ''}`} aria-busy={mine || undefined} disabled={mine}
         aria-haspopup={confirmOf(a.confirm) ? 'dialog' : undefined}
-        onClick={() => (confirmOf(a.confirm) ? setAsking(i) : run(a))}>{String(a.label ?? a.action)}</button>)}
+        onClick={() => (confirmOf(a.confirm) ? setAsking(i) : run(a, i))}>{String(a.label ?? a.action)}{mine ? <span className="as-chat-dots" aria-hidden="true"><i /><i /><i /></span> : null}</button>; })}
       {props.menu ? ctx.child(String(props.menu)) : null}
       {!actions.length && !props.menu ? <span className="bma-empty">No action.</span> : null}
-      {said ? <span className={said.alert ? 'as-form-summary as-outcome' : 'as-outcome bma-muted'} role={said.alert ? 'alert' : 'status'}>{said.text}</span> : null}
+      {said && !(waiting && !final) ? <span className={said.alert ? 'as-form-summary as-outcome' : 'as-outcome bma-muted'} role={said.alert ? 'alert' : 'status'}>{said.text}</span> : null}
       {ask && asking !== null ? <ConfirmDialog ask={ask} ctx={ctx} done={yes => close(asking, yes)} /> : null}
     </div>
   );

@@ -249,3 +249,82 @@ test('the sorted golden lists the highest score first', async () => {
   assert.deepEqual([...container.querySelectorAll('.as-watchbox-row')].map(r => r.dataset.feature), ['pl2', 'pl3', 'pl1']);
   await unmount();
 });
+
+test('a pick action shows only on a row that names something to pick (Kismet demo audit, 2026-12-16)', async () => {
+  const rows = [
+    pt('f1', 'alert.follower', -3.02, 53.41, { label: 'Device EU was heard at 3 of your places', severity: 'warning', properties: { precursors: ['Device EU'] } }),
+    pt('h1', 'alert.hot-cell', -3.03, 53.42, { label: 'A busy place is rising', severity: 'info', properties: {} }),
+    pt('h2', 'alert.hot-cell', -3.04, 53.43, { label: 'Another busy place', severity: 'info', properties: { precursors: [] } }),
+  ];
+  const actions = [{ name: 'ack', label: 'Acknowledge' }, { name: 'show-devices', label: 'Show its devices', pick: { from: 'precursors' } }];
+  const p = await page([{ id: 'alerts', component: 'Watchbox', path: '/alerts', actions }], { alerts: rows });
+  const buttons = id => [...p.container.querySelectorAll(`[data-feature="${id}"] .as-watchbox-actions button`)].map(b => b.textContent);
+  assert.deepEqual(buttons('f1'), ['Acknowledge', 'Show its devices']);
+  assert.deepEqual(buttons('h1'), ['Acknowledge'], 'no precursors, no Show its devices');
+  assert.deepEqual(buttons('h2'), ['Acknowledge'], 'an empty list names nothing either');
+  await p.unmount();
+});
+
+test('a pressed row action marks its row pending until the feature changes; an opening action and the timeout end or skip it (Kismet demo audit, 2026-12-16)', async () => {
+  const realNow = Date.now;
+  let clock = realNow();
+  Date.now = () => clock;
+  try {
+    const a1 = pt('a1', 'alert.follower', -3.02, 53.41, { label: 'Device EU was heard at 3 of your places', severity: 'warning', properties: { sent: false } });
+    const a2 = pt('a2', 'alert.follower', -3.03, 53.42, { label: 'Device DR was heard at 4 of your places', severity: 'serious', properties: { sent: false } });
+    const actions = [{ name: 'acknowledge', label: 'Acknowledge' }, { name: 'send', label: 'Send to the partner' }, { name: 'life-pattern', label: 'Pattern of life', open: { page: 'life' } }];
+    const p = await page([{ id: 'alerts', component: 'Watchbox', path: '/alerts', actions, done: { field: 'acknowledged', keep: ['send', 'life-pattern'] } }], { alerts: [a1, a2] });
+    const row = id => p.container.querySelector(`[data-feature="${id}"]`);
+    const button = (id, label) => [...row(id).querySelectorAll('.as-watchbox-actions button')].find(b => b.textContent.startsWith(label));
+    await click(button('a1', 'Acknowledge'));
+    assert.equal(p.actions.at(-1).name, 'acknowledge');
+    assert.ok(row('a1').classList.contains('pending'), 'the row is pending at once');
+    assert.equal(row('a1').getAttribute('aria-busy'), 'true');
+    assert.ok(button('a1', 'Acknowledge').classList.contains('as-watchbox-working'), 'the pressed button says it works');
+    assert.equal(button('a1', 'Send to the partner').disabled, true, 'the row\'s other actions wait');
+    assert.equal(button('a1', 'Pattern of life').disabled, false, 'an action that opens a window stays free');
+    assert.equal(row('a2').classList.contains('pending'), false, 'other rows are not touched');
+    // the answer: the analyst marks the alert acknowledged
+    await p.push('/alerts', [{ ...a1, properties: { sent: false, acknowledged: 'by dave' } }, a2]);
+    assert.equal(row('a1').classList.contains('pending'), false, 'the change ends the wait');
+    assert.ok(row('a1').classList.contains('done'));
+    // an action that opens a window never waits
+    await click(button('a2', 'Pattern of life'));
+    assert.equal(row('a2').classList.contains('pending'), false);
+    // a press with no answer ends after PENDING_MS
+    await click(button('a2', 'Send to the partner'));
+    assert.ok(row('a2').classList.contains('pending'));
+    clock += 16_000;
+    await p.push('/alerts', [{ ...a1, properties: { sent: false, acknowledged: 'by dave' } }, a2]);
+    assert.equal(row('a2').classList.contains('pending'), false, 'no answer in 15 s: the row is free again');
+    await p.unmount();
+  } finally {
+    Date.now = realNow;
+  }
+});
+
+test('an action\'s done words show beside its button once its answer came, then go (Kismet demo, 2026-12-17)', async () => {
+  const realNow = Date.now;
+  let clock = realNow();
+  Date.now = () => clock;
+  try {
+    const a1 = pt('a1', 'alert.follower', -3.02, 53.41, { label: 'Device EU was heard at 3 of your places', severity: 'warning', properties: { sent: false } });
+    const actions = [{ name: 'send', label: 'Send to the partner', done: 'Message sent!' }, { name: 'acknowledge', label: 'Acknowledge' }];
+    const p = await page([{ id: 'alerts', component: 'Watchbox', path: '/alerts', actions }], { alerts: [a1] });
+    const row = () => p.container.querySelector('[data-feature="a1"]');
+    const send = () => [...row().querySelectorAll('.as-watchbox-actions button')].find(b => b.textContent.startsWith('Send'));
+    await click(send());
+    assert.equal(row().querySelector('.as-watchbox-done'), null, 'not before the answer');
+    await p.push('/alerts', [{ ...a1, properties: { sent: true } }]);
+    assert.equal(row().querySelector('.as-watchbox-done')?.textContent, 'Message sent!', 'beside the button once it was sent');
+    assert.equal(row().querySelector('.as-watchbox-done').getAttribute('role'), 'status');
+    clock += 3100;
+    await new Promise(r => setTimeout(r, 3200));
+    assert.equal(row().querySelector('.as-watchbox-done'), null, 'gone after three seconds');
+    // an action without done words says nothing
+    await click([...row().querySelectorAll('.as-watchbox-actions button')].find(b => b.textContent.startsWith('Acknowledge')));
+    await p.push('/alerts', [{ ...a1, properties: { sent: true, acknowledged: 'by dave' } }]);
+    assert.equal(row().querySelector('.as-watchbox-done'), null);
+    await p.unmount();
+  } finally { Date.now = realNow; }
+});

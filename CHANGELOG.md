@@ -4,6 +4,42 @@ What changed in the open React renderer, newest first.
 
 ## Unreleased: 0.8.0
 
+- **Show related alerts on the details card; Center** (2026-12-17, owner). A GeoMap's new `related` (`kind`, `label`, `near`; catalog and validator in agentspaces-a2ui-geo) adds a toggle to its details card, "Show related <label> (n)". It opens a list of the features of that kind that bear on the shown feature, and the same button closes it:
+  - those sharing its pick key, by their layer's key or with the key as a whole word in their label or texts;
+  - those inside its area, or within `near` meters of its points or line;
+  - those linked to or from it.
+
+  Those of its key and its links come first, then those of its place; within each, the most severe come first, then the newest. The list shows at most `RELATED_MAX` (12), with "And n more". Each row says why it is listed: the shared key (e.g. "Device BM"), "linked" or "same place". The list scrolls into view as it opens. A click on one selects it and centers the map on it. The open or closed choice holds as the selection moves. `relatedSpecOf` and `relatedFeatures` (returning `RelatedHit`s) are exported. The card's Centre button now reads Center.
+- **Follow fits the followed key's path** (2026-12-17, owner). Follow on a card fits the map once over the followed feature and its key's features in the pick layers whose pick fits (a device's path across a city), even when the key was picked already. It overrides the fly guard, because the person asked for it, and waits up to `FOLLOW_FIT_MS` (4 s) for the key's features to arrive. The map's `data-follow-fits` counts these fits.
+- **`ChatProgress` version 2 in the chat** (2026-12-16, SPEC v0.1.40). Additive.
+  - `progressWords` reads a row's `message` first, then its `code`'s words, then the stock words. A `rejected` line shows its reason with Retry, as `failed` does; an `auth-required` line waits on the agent's side and says "needs your sign-in".
+  - `TASK_STATES` gains `rejected` and `auth-required`; `Progress` gains `message` and `code`.
+  - The chat keeps a line's last ended status (failed, rejected, canceled) once its row lapses, so the reason stays on the page.
+  - `stopReason` and `REASON_REF` read the old reason step only on version 1 rows with no `message`. Both go in 0.9.0.
+
+- **Kismet demo audit fixes** (2026-12-16). Additive.
+  - `Watchbox`: an action with `pick` is left out of a row whose `pick.from` property names nothing, so it never offers a button that could only say "names none to show".
+  - Geo windows: `tableNeed` measures a tab strip from its tabs and the window's own chrome, so a window holding only tabs and charts (Patterns) opens at their width and stays; it used to widen, fall back to its narrow default and widen again on every content change.
+  - `Chat`: a sent line shows at once, marked sending, until the feed carries it back (the outbox; the chat's feel entry above builds on it).
+  - `Chat` in a map layout: an agent's answer gets a View on map button for each thing it names that the map shows (a feature label's short name, matched as a whole word; `chatMapName`, `chatMapNames`, `chatMapLinks`); a press flies the map to it. `GeoFrame` carries the map's features (`publishFeatures`, `mapFeatures`, `onFeatures`).
+  - `GeoMap`: clicks at one spot cycle down the features stacked there, then back to the top (`stackStep`, `CYCLE_PX`). `pick.once` (default true): false draws a layer's picked features whatever another pick layer draws for the key. A hex layer's `card` columns take `help`, shown on hover and focus of the card's title. `FeatureCard`: Follow also picks the feature's key when its layer reads the pick set.
+  - `Watchbox`: an action's `done` words show beside its button for 3 s once its answer came (`DONE_MS`).
+  - `GeoMap`: a layer animates its points' positions (`transition`) only once a point has moved under the same key, and then keeps animating; a layer whose points only appear and go never does, and neither does a layer over `TRANSITION_MAX_POINTS` (500) or a draw over `TRANSITION_MAX_DRAWN` (2,000) (`animates`, `MovingLayers` in `viz/transitions`). deck.gl starts a transition on a growing layer by reading its GPU buffers back synchronously: a page replaying thousands of fixed points froze 1.4 to 2.6 s per update.
+  - A press that waits for its answer: a `Watchbox` row action marks its row pending (the pressed button works, the row's other actions wait) until the row's feature changes, it leaves, or 15 s pass. A `Toolbar` press and a dispatching `DataTable` row action wait the same way until the surface's data changes (`usePending`, `PENDING_MS` in `viz/pending`); the Toolbar's other buttons stay free, "Done." shows once the answer came, and a refused or awaiting outcome ends the wait. Picks and opens never wait.
+
+- **The chat's feel: thinking where the answer appears, no scroll yank, a failed line's reason** (2026-12-16). Additive.
+  - `Chat`: thinking, then the agent's progress, draw in a bubble on the agent's side under the person's line (`.as-chat-awaiting`), where the answer then appears; Sending rides in the outgoing bubble's meta line. An answered line keeps the steps it showed; an answer still being worked on gets its controls when it ends.
+  - The log (or the page, in the conversation and workspace layouts) follows new lines while the person is at its end; scrolled up, it stays and a **New messages** button shows (`.as-chat-new`, of no height). Reduced motion jumps. Send keeps the box's focus and is disabled only while the box is empty.
+  - `REASON_REF` and `stopReason(progress)`: a failed line whose last step has ref `reason` reads that reason in place of "The agent stopped" (`progressWords`).
+  - `Markdown` parses its text once per change. `tools/chat-probe.mjs` measures the chat in headless Chrome (press to bubble, layout shift, scroll yank).
+
+- **The work components by touch and keyboard, exports of what is shown, and containment of basic nodes** (2026-12-16). Additive apart from two removed exports.
+  - `Board`: a press only selects; `cardAction` runs from **Open**, a double click or Enter. New `laneAction`; `Calendar`: new `categoryAction`, "+N more" opens the day, the week and the day are hour-slot grids (a chunk of the work entry). Drags set `text/plain`.
+  - The `export` function takes `chart` and `filterBy`: PNG draws the chart whose menu was pressed with its styles inlined (`chartSvg`, `chartOf`), a local CSV follows the view's filters.
+  - Basic-catalog elements are guarded per node (`guardElement`, the `as-fault` event). A required checkbox or switch wants a tick. The rich editor keeps autolinks and text that only looks like a tag (`sanitizeCommonMark`, exported) and is built once (`registerRichEditorBody`).
+  - The toolbar confirm sits over its surface (no `position: fixed`); narrow shells get 44 px buttons, chips and row links; a selected row's open link keeps its contrast.
+  - Removed: `RAIL_NARROW` (unused) and `filterAdmits` (use `admitsValue(filtersOn([field]), field, value)`).
+
 - **Built-in themes, a gradient finish, and a text contrast check** (2026-12-15). Additive; the default look draws as before.
   - `BUILT_IN_LOOKS`, `builtInLook(id)` and `hasDarkMode` (`src/look/themes.ts`): the default (Bad Monkey) unchanged and first, then Light (one light mode), Metal (a light and a dark mode in the spirit of Swing's Metal look) and Clean (one light mode: white, one teal accent).
   - A mode's optional `finish` token, `flat` or `gradient`: `cssVariables` emits `--bma-sheen-control`, `--bma-sheen-accent`, `--bma-sheen-bar` and `--bma-nav-current`, which the stylesheet lays over buttons, table heads and bars. A flat look emits `none` and the old current-page colour. `sheens(tokens)` and `SHEEN` are exported.

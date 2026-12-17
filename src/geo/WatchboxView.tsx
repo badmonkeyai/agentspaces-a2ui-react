@@ -13,7 +13,9 @@
 // age sits on the meta line, so it takes none of the label's width. A row the design marks done (done.field truthy on the
 // feature) is drawn calmer, says the field's value on its meta line, and keeps only the actions done.keep names. An
 // action with pick (GEO-W-08) sets the map's pick set from a feature property in place of a dispatch. With sort
-// (srad/agentspaces-geo.md GEO-W-07) the rows keep a feature property's order, ties newest first.
+// (srad/agentspaces-geo.md GEO-W-07) the rows keep a feature property's order, ties newest first. A row action a person
+// presses marks its row pending at once (the pressed button says it is working, the row's other actions wait) until the
+// row's feature changes, the row leaves, or PENDING_MS passes; an action that opens a window, or picks, is never pending.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useArrived, type ComponentProps } from '../renderer/implementation';
 import type { WatchboxProps } from '../generated/props';
@@ -25,6 +27,14 @@ import { Empty } from './FeatureCardView';
 
 /** How long an arrival keeps the look's highlight (GEO-W-02). */
 export const ARRIVAL_MS = 1600;
+/** The longest a row stays pending after a press with no change to its feature (the Kismet demo audit, 2026-12-16). */
+export const PENDING_MS = 15_000;
+/** How long an action's done words show beside its button. */
+export const DONE_MS = 3000;
+/** What a row's feature shows, so a pending row knows when the answer to its press has come. */
+function rowSignature(f: Feature): string {
+  return JSON.stringify([f.label ?? '', f.severity ?? '', f.at ?? '', f.properties ?? {}, (f as { style?: unknown }).style ?? {}]);
+}
 
 const rowsOf = (v: unknown): Feature[] => (Array.isArray(v) ? v : v && typeof v === 'object' ? Object.values(v as Record<string, unknown>) : []).map(featureOf).filter((f): f is Feature => Boolean(f));
 
@@ -43,17 +53,22 @@ export function WatchboxView({ props, ctx }: ComponentProps<WatchboxProps>) {
   const kind = typeof props.kind === 'string' ? props.kind : undefined;
   const max = typeof props.max === 'number' && props.max > 0 ? Math.min(5000, props.max) : 200;
   const fields = Array.isArray(props.fields) ? props.fields.map(String) : [];
-  const actions = Array.isArray(props.actions) ? (props.actions as Array<{ name?: unknown; label?: unknown; pick?: { from?: unknown }; open?: { page?: unknown; tab?: unknown } }>).filter(a => typeof a?.name === 'string' && typeof a?.label === 'string')
+  const actions = Array.isArray(props.actions) ? (props.actions as Array<{ name?: unknown; label?: unknown; pick?: { from?: unknown }; open?: { page?: unknown; tab?: unknown }; done?: unknown }>).filter(a => typeof a?.name === 'string' && typeof a?.label === 'string')
     .map(a => ({
       name: a.name as string,
       label: a.label as string,
       from: a.pick && typeof a.pick.from === 'string' && a.pick.from ? a.pick.from : undefined,
       open: a.open && typeof a.open.page === 'string' && a.open.page ? { page: a.open.page, tab: typeof a.open.tab === 'string' && a.open.tab ? a.open.tab : undefined } : undefined,
+      done: typeof a.done === 'string' && a.done.trim() ? a.done.trim() : undefined,
     })) : [];
   // a row action with pick sets the map's pick set from a feature property, in place of a dispatch (GEO-W-08)
   const picks = usePicks(ctx, typeof props.map === 'string' ? props.map : undefined);
   const [pickNote, setPickNote] = useState<string>('');
   const [busy, setBusy] = useState<string | null>(null);
+  // the rows whose action a person pressed and whose answer has not come yet: by feature id, the action and what the row showed
+  const [waits, setWaits] = useState<Map<string, { action: string; sig: string; at: number }>>(() => new Map());
+  // an action's done words beside its button once its answer came, for DONE_MS (Send to the partner: "Message sent!")
+  const [dones, setDones] = useState<Map<string, { action: string; until: number }>>(() => new Map());
   const pickFrom = (f: Feature, from: string) => {
     const keys = keysOf(f.properties[from]);
     const listed = picks.listed();
@@ -126,6 +141,31 @@ export function WatchboxView({ props, ctx }: ComponentProps<WatchboxProps>) {
     }
   }, [rowsValue]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const t = setInterval(() => tick(n => n + 1), 5000); return () => clearInterval(t); }, []);
+  // done words go after DONE_MS
+  useEffect(() => {
+    if (!dones.size) return undefined;
+    const t = setTimeout(() => setDones(d => new Map([...d].filter(([, x]) => x.until > Date.now()))), Math.max(20, Math.min(...[...dones.values()].map(x => x.until)) - Date.now()));
+    return () => clearTimeout(t);
+  }, [dones]);
+  // a pending row ends when its feature changed (the answer came), when it left, or when PENDING_MS passed
+  useEffect(() => {
+    if (!waits.size) return undefined;
+    const now = Date.now();
+    const byId = new Map(all.map(f => [f.id, f]));
+    let changed = false;
+    const next = new Map(waits);
+    for (const [id, w] of waits) {
+      const f = byId.get(id);
+      if (!f || rowSignature(f) !== w.sig || now - w.at >= PENDING_MS) {
+        next.delete(id); changed = true;
+        if (f && rowSignature(f) !== w.sig && actions.find(a => a.name === w.action)?.done) setDones(d => new Map(d).set(id, { action: w.action, until: now + DONE_MS }));
+      }
+    }
+    if (changed) { setWaits(next); return undefined; }
+    const due = Math.min(...[...waits.values()].map(w => w.at + PENDING_MS)) - now;
+    const t = setTimeout(() => setWaits(prev => new Map([...prev].filter(([, w]) => Date.now() - w.at < PENDING_MS))), Math.max(20, due));
+    return () => clearTimeout(t);
+  }, [all, waits]);
   const pick = (f: Feature) => {
     if (frame) { frame.focus(f.id); return; }
     const map = typeof props.map === 'string' ? props.map : '';
@@ -149,9 +189,12 @@ export function WatchboxView({ props, ctx }: ComponentProps<WatchboxProps>) {
             const finished = isWatchboxDone(f, done);
             const label = f.label || f.id;
             const line = propertyLine(f, finished && done ? fields.filter(k => k !== done.field) : fields);
-            const shown = finished && done ? actions.filter(a => done.keep.has(a.name)) : actions;
+            // a pick action on a row that names nothing to pick is not offered: it could only say "names none" (Kismet demo audit, 2026-12-16)
+            const waiting1 = waits.get(f.id);
+            const shown = (finished && done ? actions.filter(a => done.keep.has(a.name)) : actions).filter(a => !a.from || keysOf(f.properties[a.from]).length > 0);
             return (
-              <li key={f.id} className={`as-watchbox-row${fresh.has(f.id) ? ' arrived' : ''}${finished ? ' done' : ''}`} data-feature={f.id} data-done={finished || undefined}>
+              <li key={f.id} className={`as-watchbox-row${fresh.has(f.id) ? ' arrived' : ''}${finished ? ' done' : ''}${waiting1 ? ' pending' : ''}`} data-feature={f.id} data-done={finished || undefined}
+                aria-busy={waiting1 ? true : undefined}>
                 <button type="button" className="as-watchbox-pick" onClick={() => pick(f)} title={label}>
                   <span className="line1">
                     {f.severity ? <span className={`as-sev as-sev-${f.severity}`}><span className="ring" aria-hidden="true" />{f.severity}</span> : null}
@@ -169,16 +212,22 @@ export function WatchboxView({ props, ctx }: ComponentProps<WatchboxProps>) {
                 </button>
                 {shown.length ? <span className="as-watchbox-actions">{shown.map(a => {
                   const key = `${f.id}|${a.name}`;
-                  return (
-                    <button key={a.name} type="button" className="bma-btn" data-pick={a.from ? '' : undefined} aria-busy={busy === key || undefined}
+                  const mine = waiting1?.action === a.name;
+                  const button = (
+                    <button key={a.name} type="button" className={'bma-btn' + (mine ? ' as-watchbox-working' : '')} data-pick={a.from ? '' : undefined}
+                      aria-busy={busy === key || mine || undefined} disabled={Boolean(waiting1) && !a.from && !a.open}
                       onClick={() => {
                         if (a.from) { pickFrom(f, a.from); return; }
                         setBusy(key);
                         ctx.dispatch(a.name, { id: f.id, kind: f.kind });
                         if (a.open) frame?.openPage?.(a.open.page, a.open.tab);
+                        // an action that changes the row waits for its answer in place; one that opens a window shows there
+                        else setWaits(prev => new Map(prev).set(f.id, { action: a.name, sig: rowSignature(f), at: Date.now() }));
                         setTimeout(() => setBusy(prev => (prev === key ? null : prev)), 250);
-                      }}>{a.label}</button>
+                      }}>{a.label}{mine ? <span className="as-chat-dots" aria-hidden="true"><i /><i /><i /></span> : null}</button>
                   );
+                  const said = dones.get(f.id);
+                  return said?.action === a.name && a.done ? <span key={a.name} className="as-watchbox-said">{button}<span className="as-watchbox-done" role="status">{a.done}</span></span> : button;
                 })}</span> : null}
               </li>
             );

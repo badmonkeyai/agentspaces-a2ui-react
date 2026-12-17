@@ -501,3 +501,128 @@ test('map labels: by rank, none overlapping, none off the screen, at most the ca
   const box = geo.labelBox(at('x', 100, 100));
   assert.ok(box.left < 100 && box.right > 100 && box.top === 110, 'the chip sits centred under its point');
 });
+
+test('a big point layer, or a big draw, moves its points at once instead of animating them (Kismet demo audit, 2026-12-16)', () => {
+  const { animates, TRANSITION_MAX_POINTS: perLayer, TRANSITION_MAX_DRAWN: perDraw } = ui;
+  assert.equal(perLayer, 500);
+  assert.equal(perDraw, 2000);
+  assert.equal(animates(40, 300), true, 'a few moving tracks glide');
+  assert.equal(animates(perLayer, perLayer), true, 'up to the layer cap');
+  assert.equal(animates(perLayer + 1, perLayer + 1), false, 'a big layer jumps: deck.gl would read its GPU buffers back on every change');
+  assert.equal(animates(300, perDraw + 1), false, 'so do the small layers of a big draw');
+});
+
+test('only a layer whose points move animates; one whose points only appear never does, and a mover keeps animating (Kismet demo audit, 2026-12-16)', () => {
+  const m = new ui.MovingLayers();
+  const at = (key, lon, lat) => ({ key, position: [lon, lat] });
+  // stops and pins: each draw adds points, none moves (a replay's slices)
+  assert.equal(m.see('stops', [at('a', 1, 1)], 10), false, 'a first draw has nothing to move from');
+  assert.equal(m.see('stops', [at('a', 1, 1), at('b', 2, 2)], 10), false, 'new points appear: no transition, so no read of the GPU buffers');
+  assert.equal(m.see('stops', [at('a', 1, 1), at('b', 2, 2), at('c', 3, 3)], 10), false);
+  // ships: the same keys at new positions
+  assert.equal(m.see('ships', [at('s1', 1, 1), at('s2', 2, 2)], 10), false);
+  assert.equal(m.see('ships', [at('s1', 1.1, 1), at('s2', 2, 2.1)], 10), true, 'a moved point: the layer glides');
+  assert.equal(m.see('ships', [at('s1', 1.1, 1), at('s2', 2, 2.1)], 10), true, 'and keeps gliding while still, so its transition is never turned on again');
+  assert.equal(m.see('ships', [at('s1', 1.2, 1), at('s2', 2, 2.2)], ui.TRANSITION_MAX_DRAWN + 1), false, 'a big draw still moves at once');
+});
+
+test('clicks at one spot cycle down the stack of features under them and wrap; a click elsewhere starts at the top (owner, 2026-12-17)', () => {
+  const stack = ['marker', 'pattern-hex', 'busy-area'];
+  let c = ui.stackStep(undefined, 100, 100, stack);
+  assert.equal(c.ids[c.i], 'marker', 'first click: the topmost, the marker');
+  c = ui.stackStep(c, 102, 101, stack);
+  assert.equal(c.ids[c.i], 'pattern-hex', 'second click at the same spot: the pattern of life under it');
+  c = ui.stackStep(c, 101, 99, stack);
+  assert.equal(c.ids[c.i], 'busy-area', 'third: the busy area around them');
+  c = ui.stackStep(c, 100, 100, stack);
+  assert.equal(c.ids[c.i], 'marker', 'fourth: back to the marker');
+  c = ui.stackStep(c, 100 + ui.CYCLE_PX + 5, 100, stack);
+  assert.equal(c.ids[c.i], 'marker', 'a click that moved starts again at the top');
+  c = ui.stackStep(c, c.x, c.y, ['pattern-hex', 'busy-area']);
+  assert.equal(c.ids[c.i], 'pattern-hex', 'a different stack starts at its top');
+});
+
+test('Follow picks the feature\'s key when its layer reads the pick set, and following no more takes it off (owner, 2026-12-17)', async () => {
+  const picking = { ...map, layers: [{ path: '/ships', kind: 'track.ship*', label: 'Ships', style: { icon: 'ship' }, pick: { by: 'mmsi', show: 'all' } }] };
+  const p = await page([{ id: 'details', component: 'FeatureCard', map: 'harbour' }, picking], { ...data, _geo: { harbour: { selected: 'ship217' } } });
+  const card = () => p.container.querySelector('[data-component="FeatureCard"]');
+  const mmsi = String(ships.find(s => s.id === 'ship217').properties.mmsi);
+  await click(button(card(), 'Follow'));
+  assert.equal(button(card(), 'Following').getAttribute('aria-pressed'), 'true');
+  const picked = () => p.container.querySelector('[data-component="GeoMap"]')?.dataset.picked ?? '';
+  assert.ok([...p.container.querySelectorAll('.as-picked-entry')].some(e => e.textContent.includes(mmsi)) || picked().includes(mmsi), 'the ship\'s key is picked');
+  await click(button(card(), 'Following'));
+  assert.equal([...p.container.querySelectorAll('.as-picked-entry')].some(e => e.textContent.includes(mmsi)), false, 'and taken off again');
+  await p.unmount();
+});
+
+test('Follow fits the view once over the followed key\'s features in the fitting pick layers, even when the key was picked already (owner, 2026-12-17)', async () => {
+  const AT = '2026-12-17T08:00:00Z';
+  const alert = { type: 'Feature', id: 'alert-bm', kind: 'alert.follower', label: 'Device BM (Tile)', geometry: { type: 'Point', coordinates: [-104.95, 39.72] }, properties: { key: 'Device BM' }, style: {}, at: AT };
+  const path = { type: 'Feature', id: 'path-bm', kind: 'track.heard.route', label: 'Device BM\'s path', geometry: { type: 'LineString', coordinates: [[-105.08, 39.71], [-104.99, 39.75], [-104.95, 39.72]] }, properties: { device: 'Device BM' }, style: {}, at: AT };
+  const other = { ...path, id: 'path-dn', properties: { device: 'Device DN' } };
+  const following = { id: 'city', component: 'GeoMap', layers: [
+    { path: '/alerts', kind: 'alert*', label: 'Alerts', pick: { by: 'key', show: 'all' } },
+    { path: '/paths', kind: 'track.heard.route', label: 'Its path', pick: { by: 'device', show: 'picked', fit: true, once: false } }] };
+  // the alert's row picked its key before the Follow, as the Alerts window's row does
+  const p = await page([{ id: 'details', component: 'FeatureCard', map: 'city' }, following], { alerts: [alert], paths: [path, other], _geo: { city: { selected: 'alert-bm', picked: ['Device BM'] } } });
+  const geoMap = () => p.container.querySelector('[data-component="GeoMap"]');
+  const card = () => p.container.querySelector('[data-component="FeatureCard"]');
+  assert.equal(geoMap().dataset.followFits, '0');
+  await click(button(card(), 'Follow'));
+  assert.equal(geoMap().dataset.followFits, '1', 'one fit over the path, though the pick set did not change');
+  await click(button(card(), 'Following'));
+  assert.equal(geoMap().dataset.followFits, '1', 'following no more fits nothing');
+  await p.unmount();
+});
+
+test('Show related alerts on the card lists the alerts of its key, its area and its links, opens and closes on the same button, and a click selects one (owner, 2026-12-17)', async () => {
+  const AT = '2026-12-17T08:00:00Z', OLDER = '2026-12-17T07:00:00Z';
+  const pt = (id, kind, lon, lat, properties, extra = {}) => ({ type: 'Feature', id, kind, label: id, geometry: { type: 'Point', coordinates: [lon, lat] }, properties, style: {}, at: AT, ...extra });
+  const alerts = [
+    pt('a-follow', 'alert.follower', -104.90, 39.80, { key: 'Device BM' }, { label: 'Device BM (Tile) was heard at 7 of your places', severity: 'serious', at: OLDER }),
+    pt('a-meetup', 'alert.meetup', -104.80, 39.60, { key: 'meetup-1' }, { label: 'Unexpected meetup: Device BM, Device BS and Device BT at B1', severity: 'warning' }),
+    pt('a-other', 'alert.follower', -104.70, 39.50, { key: 'Device BMX' }, { label: 'Device BMX (Garmin) was heard at 3 of your places', severity: 'warning' }),
+    pt('a-near', 'alert.hot-cell', -104.9901, 39.7401, { key: 'area-0' }, { label: 'A busy place is rising here', severity: 'info' }),
+    pt('a-far', 'alert.hot-cell', -104.50, 39.90, { key: 'area-9' }, { label: 'A busy place far away', severity: 'info' }),
+  ];
+  const stop = pt('stop-bm', 'track.device', -104.99, 39.74, { device: 'Device BM' }, { label: 'Device BM 16:30' });
+  const area = { type: 'Feature', id: 'busy-1', kind: 'place.busy', label: 'Busy place', geometry: { type: 'Polygon', coordinates: [[[-104.95, 39.55], [-104.75, 39.55], [-104.75, 39.65], [-104.95, 39.65], [-104.95, 39.55]]] }, properties: {}, style: {}, at: AT };
+  const city = { id: 'city', component: 'GeoMap', related: { kind: 'alert*', label: 'alerts', near: 150 }, layers: [
+    { path: '/alerts', kind: 'alert*', label: 'Alerts', pick: { by: 'key', show: 'all' } },
+    { path: '/stops', kind: 'track.device', label: 'Stops', pick: { by: 'device', show: 'all' } },
+    { path: '/places', kind: 'place.busy', label: 'Busy places' }] };
+  const p = await page([{ id: 'details', component: 'FeatureCard', map: 'city' }, city], { alerts, stops: [stop], places: [area], _geo: { city: { selected: 'stop-bm' } } });
+  const card = () => p.container.querySelector('[data-component="FeatureCard"]');
+  const toggle = () => card().querySelector('.as-related-toggle');
+  const listed = () => [...card().querySelectorAll('.as-related-item')].map(b => b.title);
+  const whys = () => [...card().querySelectorAll('.as-related-why')].map(w => w.textContent);
+  assert.ok(button(card(), 'Center'), 'Center, in American spelling');
+  assert.equal(toggle().textContent, 'Show related alerts (3)');
+  assert.equal(toggle().getAttribute('aria-expanded'), 'false');
+  assert.equal(card().querySelector('.as-related'), null, 'closed at first');
+  await click(toggle());
+  assert.equal(toggle().getAttribute('aria-expanded'), 'true');
+  assert.equal(toggle().textContent, 'Hide related alerts (3)');
+  assert.deepEqual(listed(), ['Device BM (Tile) was heard at 7 of your places', 'Unexpected meetup: Device BM, Device BS and Device BT at B1', 'A busy place is rising here'],
+    'its key\'s alert, the meetup naming it, the alert 15 m away; its key\'s first; never Device BMX\'s or the far one');
+  assert.deepEqual(whys(), ['Device BM', 'Device BM', 'same place'], 'each row says why');
+  await click(toggle());
+  assert.equal(card().querySelector('.as-related'), null, 'the same button closes it');
+  assert.equal(toggle().getAttribute('aria-expanded'), 'false');
+  // an area lists the alerts inside it; a click on one selects it, and the list stays open on the alert's own
+  await p.push('/_geo/city/selected', 'busy-1');
+  await click(toggle());
+  assert.deepEqual(listed(), ['Unexpected meetup: Device BM, Device BS and Device BT at B1']);
+  await click(card().querySelector('.as-related-item'));
+  assert.equal(card().dataset.feature, 'a-meetup');
+  assert.equal(toggle().getAttribute('aria-expanded'), 'true');
+  await p.unmount();
+});
+
+test('relatedSpecOf reads a map\'s related toggle, with its defaults', () => {
+  assert.deepEqual(ui.relatedSpecOf({ kind: 'alert*' }), { kind: 'alert*', label: 'alerts', near: 150 });
+  assert.deepEqual(ui.relatedSpecOf({ kind: 'alert*', label: ' warnings ', near: 9000 }), { kind: 'alert*', label: 'warnings', near: 5000 });
+  assert.equal(ui.relatedSpecOf({ label: 'alerts' }), undefined);
+  assert.equal(ui.relatedSpecOf(undefined), undefined);
+});

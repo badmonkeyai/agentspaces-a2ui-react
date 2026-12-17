@@ -4,24 +4,30 @@
  */
 // agentspaces-work/Calendar: dated rows by month, week, day or as an agenda. The month is a grid (the grid pattern): the
 // arrow keys move a day or a week, Home and End to the week's ends, Page Up and Page Down a month, Enter on a day runs
-// slotAction with {start, end}. An event is a button that selects it and runs eventAction with its row; a selected
-// event moves to another day by the Move control (a date) or by pointer drag onto a day, so drag is never the only way:
-// moveAction runs with {id, start, end, rev}, keeping its time of day and its length. Times are stored in UTC and shown
-// in the viewer's zone; a date field (YYYY-MM-DD) carries no zone and stays on its day. Each category takes the look's
-// categorical hue in order, named in a legend. Below 640 px of its own width a calendar with no view set opens as the
-// agenda. Rows the page filters do not admit (filterBy) are left out. With rangePath, the calendar writes the range it
-// shows there, {start, end} (visibleRange), as it opens and as a person moves it, so a binding that reads that page value
-// reads the visible month, not the oldest rows. How the rows' source stands (<rows>Status) shows under the tools.
-import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
+// slotAction with {start, end}; a day with more events than it shows says "+N more", a button that opens that day. The
+// week and the day are a grid of hour slots under an all-day row: the arrow keys move a slot or a day, Home and End to the
+// first and last day (with Ctrl, the first and last slot), Page Up and Page Down a week (or a day), and Enter (or a
+// double click) on a slot runs slotAction with the slot's {start, end} as RFC 3339 instants (the all-day row's are dates). An event is a button that selects it
+// and runs eventAction with its row; a selected event moves to another day by the Move control (a date) or by pointer
+// drag onto a day or a slot, so drag is never the only way: moveAction runs with {id, start, end, rev}, keeping its time
+// of day and its length. Times are stored in UTC and shown in the viewer's zone; a date field (YYYY-MM-DD) carries no
+// zone and stays on its day. Each category takes the look's categorical hue in order, named in a legend; with
+// categoryAction, each category of the legend is a button that runs it with {field, value} (toggleFilter, so the page's
+// other views follow it). Below 640 px of its own width a calendar with no view set opens as the agenda. Rows the page
+// filters do not admit (filterBy) are left out. With rangePath, the calendar writes the range it shows there, {start,
+// end} (visibleRange), as it opens and as a person moves it, so a binding that reads that page value reads the visible
+// month, not the oldest rows. How the rows' source stands (<rows>Status) shows under the tools.
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
 import { define, fmt, useRows } from '../../renderer/implementation';
 import type { CalendarProps } from '../../generated/props';
 import { useLook } from '../../look/provider';
-import { useFilteredRows } from '../../viz/crossfilter';
+import { useFilteredRows, useFilters } from '../../viz/crossfilter';
 import { useWidth } from '../../frame/size';
 import { SourceNote } from '../../viz/status';
 
 type Row = Record<string, unknown>;
 type View = 'month' | 'week' | 'day' | 'agenda';
+const SlotGrid = lazy(() => import('../../work/calendar-slots'));
 const VIEWS: View[] = ['month', 'week', 'day', 'agenda'];
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -72,6 +78,9 @@ export function movedTo(start: unknown, end: unknown, day: string): { start: str
   return { start: ns.toISOString(), ...(e ? { end: new Date(ns.getTime() + (e.getTime() - s.getTime())).toISOString() } : {}) };
 }
 
+/** The day arithmetic the slot grid (a chunk of its own) shares with the month. */
+const TIME = { dayKey, instantOf, addDays, dateOnly: (v: unknown) => typeof v === 'string' && DATE_ONLY.test(v) };
+
 export const Calendar = define<CalendarProps>('Calendar', ({ props, ctx }) => {
   const { tokens } = useLook();
   const all = useRows<Row>(ctx, props.rows);
@@ -82,6 +91,10 @@ export const Calendar = define<CalendarProps>('Calendar', ({ props, ctx }) => {
   const [view, setView] = useState<View | undefined>(set);
   const shownView: View = view ?? (width > 0 && width < 640 ? 'agenda' : 'month');
   const [cursor, setCursor] = useState(() => instantOf(props.date) ?? new Date());
+  // the focused row of a week or a day grid: 'all' (the all-day row) or an hour
+  const [slot, setSlot] = useState<number | 'all'>('all');
+  // a count the slot grid follows: when it moves, the grid puts the focus on its focused slot ("+N more" opened a day)
+  const [focusNow, setFocusNow] = useState(0);
   const [picked, setPicked] = useState<string>('');
   const [moveTo, setMoveTo] = useState('');
   const [said, setSaid] = useState('');
@@ -92,6 +105,8 @@ export const Calendar = define<CalendarProps>('Calendar', ({ props, ctx }) => {
   const cells = useRef(new Map<string, HTMLElement | null>());
   const idOf = (r: Row) => String(r?.[props.idField || '_key'] ?? r?.id ?? '');
   const categories = useMemo(() => [...new Set(rows.map(r => (props.categoryField ? String(r?.[props.categoryField] ?? '') : '')).filter(Boolean))], [rows, props.categoryField]);
+  // the category filter the legend toggles (categoryAction), so a pressed category shows as pressed
+  const categoryFilter = useFilters(props.categoryAction && props.categoryField ? [props.categoryField] : undefined)[props.categoryField ?? ''] ?? [];
   const hue = (r: Row) => { const i = props.categoryField ? categories.indexOf(String(r?.[props.categoryField] ?? '')) : -1; return i >= 0 ? tokens.color.categorical[i % tokens.color.categorical.length] : 'var(--bma-color-accent)'; };
   const byDay = useMemo(() => {
     const m = new Map<string, Row[]>();
@@ -123,12 +138,20 @@ export const Calendar = define<CalendarProps>('Calendar', ({ props, ctx }) => {
     void ctx.act(props.moveAction, { id: idOf(r), ...to, rev: r[props.revField || '_rev'] ?? null });
   };
   const drag = useRef<Row | null>(null);
-  const onDrop = (e: DragEvent, day: string) => { e.preventDefault(); if (drag.current) move(drag.current, day); drag.current = null; };
+  // the dragged event's id travels in the drag data too (Firefox starts no drag without it), and a drop reads it when
+  // the drag began elsewhere
+  const onDrop = (e: DragEvent, day: string) => {
+    e.preventDefault();
+    const id = drag.current ? idOf(drag.current) : e.dataTransfer?.getData('text/plain') ?? '';
+    const r = drag.current ?? rows.find(x => idOf(x) === id);
+    if (r) move(r, day);
+    drag.current = null;
+  };
   const event = (r: Row) => {
     const id = idOf(r);
     return (
       <button key={id + ':' + dayKey(instantOf(r[props.startField]) ?? new Date(0))} type="button" className={'as-cal-event' + (id === picked ? ' picked' : '')} draggable={!!props.moveAction}
-        onDragStart={() => { drag.current = r; }} aria-pressed={id === picked}
+        onDragStart={e => { drag.current = r; if (e.dataTransfer) { e.dataTransfer.setData('text/plain', id); e.dataTransfer.effectAllowed = 'move'; } }} onDragEnd={() => { drag.current = null; }} aria-pressed={id === picked}
         onClick={() => { setPicked(id); setMoveTo(''); if (props.eventAction) void ctx.act(props.eventAction, r); }}>
         <span className="as-cal-swatch" aria-hidden="true" style={{ background: hue(r) }} /><span className="as-cal-time">{timeOf(r)}</span> {fmt(r[props.titleField])}
         {props.categoryField && r[props.categoryField] ? <span className="as-visually-hidden">, {fmt(r[props.categoryField])}</span> : null}
@@ -139,6 +162,9 @@ export const Calendar = define<CalendarProps>('Calendar', ({ props, ctx }) => {
   const shift = (n: number) => setCursor(c => (shownView === 'month' ? new Date(c.getFullYear(), c.getMonth() + n, 1) : addDays(c, n * (shownView === 'week' ? 7 : shownView === 'day' ? 1 : 30))));
   const weekdays = Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(new Date(2026, 0, 5)), i).toLocaleDateString(undefined, { weekday: 'short' }));
   const today = dayKey(new Date());
+  const longDay = (d: Date) => d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  // "+N more" opens the day it counts, in the day view, its first slot focused
+  const openDay = (d: Date) => { setView('day'); setSlot('all'); setCursor(d); setFocusNow(n => n + 1); };
   let body;
   if (shownView === 'month') {
     const weeks = monthWeeks(cursor);
@@ -153,30 +179,40 @@ export const Calendar = define<CalendarProps>('Calendar', ({ props, ctx }) => {
               className={'as-cal-day' + (d.getMonth() !== cursor.getMonth() ? ' other' : '') + (k === today ? ' today' : '')}
               onKeyDown={e => onCellKey(e, d)} onClick={() => setCursor(d)} onDragOver={e => e.preventDefault()} onDrop={e => onDrop(e, k)}>
               {/* the cell is named by its content (axe label-content-name-mismatch): the date and count said, then the events shown */}
-              <span className="as-cal-name as-visually-hidden">{`${d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}, ${list.length ? list.length + ' event' + (list.length > 1 ? 's' : '') : 'no event'}`}</span>
+              <span className="as-cal-name as-visually-hidden">{`${longDay(d)}, ${list.length ? list.length + ' event' + (list.length > 1 ? 's' : '') : 'no event'}`}</span>
               <span className="as-cal-num" aria-hidden="true">{d.getDate()}</span>
-              {list.slice(0, 3).map(event)}{list.length > 3 ? <span className="bma-small bma-muted">+{list.length - 3} more</span> : null}
+              {list.slice(0, 3).map(event)}
+              {list.length > 3 ? <button type="button" className="as-cal-more" onClick={e => { e.stopPropagation(); openDay(d); }}>+{list.length - 3} more</button> : null}
             </td>
           );
         })}</tr>)}</tbody>
       </table>
     );
-  } else {
-    const days = shownView === 'day' ? [cursor] : shownView === 'week' ? Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(cursor), i))
-      : [...byDay.keys()].filter(k => k >= dayKey(cursor)).sort().slice(0, 60).map(k => instantOf(k)!);
+  } else if (shownView === 'agenda') {
+    const days = [...byDay.keys()].filter(k => k >= dayKey(cursor)).sort().slice(0, 60).map(k => instantOf(k)!);
     body = (
-      <div className={'as-cal-list as-cal-' + shownView}>
+      <div className="as-cal-list as-cal-agenda">
         {days.map(d => { const k = dayKey(d); const list = byDay.get(k) ?? [];
           return (
-            <section key={k} className={'as-cal-col' + (k === today ? ' today' : '')} aria-label={d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })} onDragOver={e => e.preventDefault()} onDrop={e => onDrop(e, k)}>
+            <section key={k} className={'as-cal-col' + (k === today ? ' today' : '')} aria-label={longDay(d)} onDragOver={e => e.preventDefault()} onDrop={e => onDrop(e, k)}>
               <h4 className="as-cal-col-head">{d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}</h4>
-              {list.length ? list.map(event) : <p className="bma-muted bma-small">No event.</p>}
+              {list.map(event)}
               {props.slotAction ? <button type="button" className="bma-btn as-cal-add" onClick={() => void ctx.act(props.slotAction, { start: k, end: dayKey(addDays(d, 1)) })}>Add on {d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</button> : null}
             </section>
           );
         })}
         {!days.length ? <p className="bma-muted">No event from {cursor.toLocaleDateString()} on.</p> : null}
       </div>
+    );
+  } else {
+    // the week or the day: a grid of hour slots under an all-day row, a chunk of its own loaded when a person first opens one
+    const days = shownView === 'day' ? [cursor] : Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(cursor), i));
+    body = (
+      <Suspense fallback={<p className="bma-muted" aria-busy="true">Loading the {shownView}…</p>}>
+        <SlotGrid view={shownView} days={days} cursor={cursor} slot={slot} focusNow={focusNow} rows={rows} byDay={byDay} startField={props.startField} today={today}
+          event={event} longDay={longDay} onDrop={onDrop} time={TIME}
+          onSlot={(d, h) => { setCursor(d); setSlot(h); }} onAdd={props.slotAction ? range => void ctx.act(props.slotAction, range) : undefined} />
+      </Suspense>
     );
   }
   return (
@@ -200,7 +236,15 @@ export const Calendar = define<CalendarProps>('Calendar', ({ props, ctx }) => {
         </div>
       ) : null}
       {body}
-      {categories.length ? <ul className="bma-legend as-cal-legend" aria-label="Categories">{categories.map((c, i) => <li key={c}><span className="swatch" style={{ background: tokens.color.categorical[i % tokens.color.categorical.length] }} />{c}</li>)}</ul> : null}
+      {categories.length ? (
+        <ul className="bma-legend as-cal-legend" aria-label="Categories">{categories.map((c, i) => {
+          const swatch = <span className="swatch" style={{ background: tokens.color.categorical[i % tokens.color.categorical.length] }} />;
+          // categoryAction: a category is a button that runs it (toggleFilter on the category's field, so the page follows)
+          return <li key={c}>{props.categoryAction
+            ? <button type="button" className="as-cal-category" aria-pressed={categoryFilter.some(v => String(v) === c)} onClick={() => void ctx.act(props.categoryAction, { field: props.categoryField ?? '', value: c })}>{swatch}{c}</button>
+            : <>{swatch}{c}</>}</li>;
+        })}</ul>
+      ) : null}
       <span className="as-visually-hidden" role="status">{said}</span>
     </div>
   );

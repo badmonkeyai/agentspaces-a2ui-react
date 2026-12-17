@@ -1,6 +1,7 @@
 // The composable shell on a phone and on a desktop, in headless Chrome over dist/layouts.html (the shell over golden
 // surfaces): at 375x812 and 1440x900, with every navigation kind, nothing scrolls sideways; a rail is a bottom bar on
-// the phone; the navigation's targets and a drawer's close are at least 44 by 44 px; the grid is one column on the
+// the phone; the navigation's targets and a drawer's close are at least 44 by 44 px, and on the phone so are the
+// buttons, the filter chips and a row's open link (.bma-btn, .as-chip, .as-row-open); the grid is one column on the
 // phone and twelve on the desktop; the master-detail is a drawer on the phone and side by side on the desktop.
 // Without Chrome the test says so and skips, as the other browser tests do.
 import test from 'node:test';
@@ -61,16 +62,20 @@ const MEASURE = `(() => {
   const visible = el => el.offsetParent !== null || el.getClientRects().length > 0;
   const targets = [...document.querySelectorAll('.as-nav-item, .as-tab, .as-md-close, .as-overlay-close')].filter(visible).map(r);
   const areas = [...document.querySelectorAll('.as-page:not([hidden]) .as-grid-area')].map(r);
+  const kind = el => (el.classList.contains('as-chip') ? 'as-chip' : el.classList.contains('as-row-open') ? 'as-row-open' : 'bma-btn');
+  const small = [...document.querySelectorAll('.as-shell .bma-btn, .as-shell .as-chip, .as-shell .as-row-open')].filter(visible)
+    .map(el => ({ ...r(el), kind: kind(el), text: (el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 24) }));
   const md = document.querySelector('.as-page:not([hidden]) .as-md');
   const sheet = md && md.querySelector('.as-md-sheet');
   return { innerWidth, scrollWidth: document.documentElement.scrollWidth, bodyScroll: document.body.scrollWidth,
-    shell: r(document.querySelector('.as-shell')), nav: nav ? r(nav) : null, targets, areas,
+    shell: r(document.querySelector('.as-shell')), nav: nav ? r(nav) : null, targets, areas, small,
     md: md ? { mode: md.dataset.mode, sheet: sheet && !sheet.hidden ? r(sheet) : null } : null };
 })()`;
 
 test('the shell fits a 375 px phone and a 1440 px desktop with every navigation kind', { skip, timeout: 240_000 }, async () => {
   const b = await browser();
   const seen = [];
+  const measured = new Set();
   try {
     for (const [width, height] of [[375, 812], [1440, 900]]) {
       for (const nav of ['rail', 'bottom-bar', 'topbar', 'tabs']) {
@@ -83,6 +88,9 @@ test('the shell fits a 375 px phone and a 1440 px desktop with every navigation 
           assert.ok(m.scrollWidth <= m.innerWidth && m.bodyScroll <= m.innerWidth, `${at}: nothing scrolls sideways (${m.scrollWidth} > ${m.innerWidth})`);
           assert.ok(m.shell.w <= width, `${at}: the shell fits`);
           for (const t of m.targets) assert.ok(t.w >= 44 && t.h >= 44, `${at}: a target of ${t.w}x${t.h} px is under 44x44`);
+          if (width === 375) {
+            for (const t of m.small) { measured.add(t.kind); assert.ok(t.w >= 44 && t.h >= 44, `${at}: the ${t.kind} "${t.text}" is ${t.w}x${t.h} px, under 44x44`); }
+          }
           if (nav === 'rail' && width === 375) {
             assert.ok(m.nav.w >= width - 2 && m.nav.y + m.nav.h >= height - 2, `${at}: the rail is a bottom bar (${JSON.stringify(m.nav)})`);
           }
@@ -99,6 +107,7 @@ test('the shell fits a 375 px phone and a 1440 px desktop with every navigation 
         }
       }
     }
+    assert.deepEqual([...measured].sort(), ['as-chip', 'as-row-open', 'bma-btn'], 'the phone\'s buttons, chips and row links were all measured');
     assert.deepEqual(b.thrown, [], 'the page threw nothing');
   } finally {
     await b.close();

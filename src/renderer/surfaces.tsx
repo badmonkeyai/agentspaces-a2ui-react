@@ -16,7 +16,7 @@ import { FaultContext, agentFunctions } from './implementation';
 import { ErrorBoundary } from './ErrorBoundary';
 import { A2uiSurface, MarkdownComponentContext, type ReactCatalogComponent } from '@a2ui/react';
 import { MessageProcessor, basicCatalog, type SurfaceModel, type ComponentApi } from '@a2ui/web_core/v1_0';
-import { catalogFromDocument, catalogs, declares, runsInRenderer } from './catalogs';
+import { FAULT_EVENT, catalogFromDocument, catalogs, declares, runsInRenderer } from './catalogs';
 import { loadGeo } from '../components/geo/load';
 import { SUPERSEDED } from './envelopes';
 import { Markdown } from '../viz/Markdown';
@@ -258,11 +258,19 @@ export function Surfaces({ envelopes, onAction, onProblem, onFunctionCall, onFun
   }, [envelopes, processor]);
   // a fault in one surface, or in one component, is contained and named in a problem; the rest keeps drawing
   const reportFault = useMemo(() => (problem: string) => onProblemRef.current?.(problem), []);
+  // a basic node's fault (a web_core element, drawn by Lit, guarded in ./catalogs) comes up the page as an event
+  const [box, setBox] = useState<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!box) return undefined;
+    const on = (e: Event) => { const d = (e as CustomEvent<{ id?: string; type?: string; message?: string }>).detail ?? {}; reportFault(`the ${d.type} ${d.id} could not be drawn: ${d.message}`); };
+    box.addEventListener(FAULT_EVENT, on);
+    return () => box.removeEventListener(FAULT_EVENT, on);
+  }, [box, reportFault]);
   return (
     <LookAndFeelProvider look={look} mode={mode}>
       <MarkdownComponentContext.Provider value={Markdown}>
         <FaultContext.Provider value={reportFault}>
-          <div className="bma-surfaces">
+          <div ref={setBox} className="bma-surfaces">
             {surfaces.length === 0 && (empty ?? <div className="bma-empty">No surface yet: nothing from createSurface onwards.</div>)}
             {surfaces.map(s => (
               <section key={s.id} className="bma-surface" data-surface-id={s.id}>

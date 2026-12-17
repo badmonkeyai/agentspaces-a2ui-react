@@ -9,8 +9,11 @@
 // own. The case list's table offers bulk selection, so the check can see its bar. ?look=<id> draws it in a built-in
 // look (light, metal, clean; the default when absent), so the check and the theme screenshots see every theme.
 // The case list is one page of a server-paged binding (its pager) whose source is offline, and the chart's source is
-// stale, so the check sees the pager and the source status lines a feed's <rows>Page and <rows>Status draw.
-import { StrictMode } from 'react';
+// stale, so the check sees the pager and the source status lines a feed's <rows>Page and <rows>Status draw. Its first
+// column opens a case (activateAction), the case list and the chart offer their Export menus, and the analytics grid holds
+// a filter bar, so the checks open the menus and measure a row's open link and the filter chips. ?overlay=drawer|modal opens the help surface over the page as the openOverlay
+// client function does, so the accessibility check sees an overlay.
+import { StrictMode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { GOLDENS } from '../generated/goldens';
 import '../blocks';
@@ -18,6 +21,7 @@ import { Pages } from '../frame/Pages';
 import type { ShellNav } from '../frame/Shell';
 import { Surfaces } from '../renderer/surfaces';
 import { LookAndFeelProvider } from '../look/provider';
+import { CLIENT_FUNCTIONS } from '../renderer/functions';
 import { DEFAULT_LOOK } from '../look/css';
 import { builtInLook } from '../look/themes';
 
@@ -28,16 +32,24 @@ const kinds = ['tabs', 'rail', 'topbar', 'bottom-bar'] as const;
 const kind = (kinds as readonly string[]).includes(q.get('nav') ?? '') ? q.get('nav') as ShellNav['kind'] : 'rail';
 const mdMode = q.get('md') === 'split' || q.get('md') === 'drawer' ? q.get('md') as 'split' | 'drawer' : 'auto';
 const appGrid = q.get('app') === 'grid';
+const overlay = q.get('overlay') === 'drawer' || q.get('overlay') === 'modal' ? q.get('overlay') as 'drawer' | 'modal' : undefined;
 
 /** Each page of the shell drawn by one golden surface. */
-const SURFACES: Record<string, string> = { intake: 'Form', caseList: 'DataTable', caseDossier: 'KeyValue', kpis: 'Stat', byPeril: 'Visualize', byRegion: 'Timeline', notes: 'Notice' };
+const SURFACES: Record<string, string> = { intake: 'Form', caseList: 'DataTable', caseDossier: 'KeyValue', kpis: 'Stat', byPeril: 'Visualize', byRegion: 'Timeline', notes: 'Notice',
+  filters: 'FilterBar', help: 'Prose' };
 const golden = (name: string) => GOLDENS.find(g => g.name === name && !g.state) ?? GOLDENS.find(g => g.name === name);
 
 /** A table's bulk selection, added to the golden table of the case list. */
 const BULK = { key: 'id', actions: [{ action: 'close', label: 'Close' }, { action: 'assign', label: 'Assign to me' }] };
+/** A row's open link: its first cell selects the case, as a generated case list does. */
+const OPEN_CASE = { functionCall: { '@call': 'setValue', args: { path: '/_page/selectedId', value: { '@path': 'id' } } } };
 type Envelope = { updateComponents?: { components: Array<Record<string, unknown>> } } & Record<string, unknown>;
 const withBulk = (envelopes: readonly unknown[]) => (envelopes as Envelope[]).map(e => (e.updateComponents
-  ? { ...e, updateComponents: { ...e.updateComponents, components: e.updateComponents.components.map(c => (c.component === 'DataTable' ? { ...c, bulk: BULK } : c)) } } : e));
+  ? { ...e, updateComponents: { ...e.updateComponents, components: e.updateComponents.components.map(c => (c.component === 'DataTable' ? { ...c, bulk: BULK, activateAction: OPEN_CASE, export: ['csv'] } : c)) } } : e));
+
+/** The chart's Export menu (CSV and PNG), so the check can open it. */
+const withExport = (envelopes: readonly unknown[]) => (envelopes as Envelope[]).map(e => (e.updateComponents
+  ? { ...e, updateComponents: { ...e.updateComponents, components: e.updateComponents.components.map(c => (c.component === 'Visualize' ? { ...c, export: ['csv', 'png'] } : c)) } } : e));
 
 /** A feed's page and status of the first component that reads rows: the case list paged and offline, the chart stale. */
 const SERVED: Record<string, { page?: Record<string, unknown>; status: Record<string, unknown> }> = {
@@ -60,12 +72,23 @@ const withServed = (page: string, envelopes: readonly unknown[]) => {
 function render(page: string) {
   const g = golden(SURFACES[page] ?? 'Text');
   const envelopes = withServed(page, g?.envelopes ?? []);
-  return <Surfaces envelopes={(page === 'caseList' ? withBulk(envelopes) : envelopes) as typeof envelopes} look={LOOK} mode={mode} />;
+  return <Surfaces envelopes={(page === 'caseList' ? withBulk(envelopes) : page === 'byPeril' ? withExport(envelopes) : envelopes) as typeof envelopes} look={LOOK} mode={mode} />;
 }
 
 const ANALYTICS = { kind: 'grid' as const, gap: 'md' as const, areas: [
   { surface: 'kpis', label: 'Key figures', colSpan: 4, mdSpan: 6 }, { surface: 'byPeril', label: 'By peril', colSpan: 8, mdSpan: 6 },
-  { surface: 'byRegion', label: 'Events', colSpan: 8, mdSpan: 6 }, { surface: 'notes', label: 'Notes', colSpan: 4, mdSpan: 6 }] };
+  { surface: 'byRegion', label: 'Events', colSpan: 8, mdSpan: 6 }, { surface: 'notes', label: 'Notes', colSpan: 4, mdSpan: 6 },
+  { surface: 'filters', label: 'Filters', colSpan: 12, mdSpan: 6 }] };
+
+/** ?overlay=: the help surface over the page, opened by the openOverlay client function once the shell has drawn. */
+function OpenOverlay() {
+  useEffect(() => {
+    if (!overlay) return undefined;
+    const t = setTimeout(() => { void CLIENT_FUNCTIONS.find(f => f.name === 'openOverlay')?.execute({ surface: 'help', as: overlay, title: 'Help' } as never, {} as never, undefined as never); }, 200);
+    return () => clearTimeout(t);
+  }, []);
+  return null;
+}
 
 function Page() {
   return (
@@ -81,6 +104,7 @@ function Page() {
             cases: { kind: 'master-detail', master: 'caseList', detail: 'caseDossier', mode: mdMode, masterLabel: 'Case list', detailLabel: 'Case', emptyDetail: 'Select a case to see it here.' },
             ...(appGrid ? {} : { analytics: ANALYTICS }),
           }} />
+        <OpenOverlay />
       </main>
     </LookAndFeelProvider>
   );

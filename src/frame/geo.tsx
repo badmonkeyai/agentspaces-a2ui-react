@@ -29,6 +29,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useBarClaim } from './frame';
 import { useNarrowerThan } from './size';
 import { Icon, ICONS } from './icons';
+import type { FeatureLayer } from '../viz/features';
 
 /** A layout's kicker above the bar's title: its words when it has some, else nothing. */
 export function kickerOf(kicker: unknown): ReactNode {
@@ -86,6 +87,12 @@ export interface GeoFrame {
   focus(id: string): void;
   /** The map listens for focus; returns the unsubscribe. */
   onFocus(listener: (id: string) => void): () => void;
+  /** The layout's map says what it holds, each time it changes (a chat links the features an answer names to it). */
+  publishFeatures?(layers: readonly FeatureLayer[]): void;
+  /** What the layout's map holds now. */
+  mapFeatures?(): readonly FeatureLayer[];
+  /** Hears each change of what the map holds; returns the unsubscribe. */
+  onFeatures?(listener: () => void): () => void;
   /** The areas the windows watch, which the map draws. */
   overlays: readonly GeoOverlay[];
   /** Adds, replaces or (with nothing) removes a window's area on the map. */
@@ -294,14 +301,21 @@ export function tableNeed(body: HTMLElement, width: number): number {
   if (!tables.length && !tablists.length) return 0;
   let over = 0;
   tables.forEach(t => { const box = t.parentElement; if (box && t.offsetWidth > 0) over = Math.max(over, t.offsetWidth - box.clientWidth); });
+  // a tab strip needs the tabs' own extent, measured the same whether they fit or overflow: a fitting strip's scrollWidth
+  // is its box's width, so a window wide enough read "no need", fell back to its narrow default, overflowed and widened
+  // again, a loop each change of its content set off (the Kismet demo audit, 2026-12-16: Patterns flickered 621-360-621)
   let tabNeed = 0;
   tablists.forEach(tl => {
     const sw = tl.scrollWidth, cw = tl.clientWidth;
-    if (sw > 0 && cw > 0 && sw > cw) over = Math.max(over, sw - cw + 16);
-    if (sw > 0) tabNeed = Math.max(tabNeed, sw + 48);
+    const kids = Array.from(tl.children) as HTMLElement[];
+    const extent = kids.length ? kids[kids.length - 1].getBoundingClientRect().right - kids[0].getBoundingClientRect().left : 0;
+    const natural = extent > 0 ? extent : sw > cw ? sw : 0;
+    // the window's own chrome around the strip (its padding, the body's, a scrollbar): the window's width less the strip's box
+    const chrome = width > 0 && cw > 0 && width > cw ? width - cw : 48;
+    if (natural > 0) tabNeed = Math.max(tabNeed, Math.ceil(natural + chrome) + 8);
   });
-  if (!tables.length && over <= 0 && tabNeed <= width) return 0;
-  return Math.max(tables.length ? TABLE_MIN_W : Math.min(TABLE_MAX_W, tabNeed), Math.ceil(width + over));
+  if (!tables.length) return tabNeed > 0 ? Math.min(TABLE_MAX_W, tabNeed) : 0;
+  return Math.max(TABLE_MIN_W, Math.min(TABLE_MAX_W, tabNeed), Math.ceil(width + over));
 }
 
 /**
@@ -606,6 +620,12 @@ export function GeoPages({ surfaces, render, layout, title, lede, persist }: { s
   const focusListeners = useRef(new Set<(id: string) => void>());
   const focus = useCallback((id: string) => focusListeners.current.forEach(l => l(id)), []);
   const onFocus = useCallback((l: (id: string) => void) => { focusListeners.current.add(l); return () => { focusListeners.current.delete(l); }; }, []);
+  // what the map holds, kept out of the frame's value so a change of the map's data redraws only those that listen
+  const mapHeld = useRef<readonly FeatureLayer[]>([]);
+  const featureListeners = useRef(new Set<() => void>());
+  const publishFeatures = useCallback((layers: readonly FeatureLayer[]) => { mapHeld.current = layers; featureListeners.current.forEach(l => l()); }, []);
+  const mapFeatures = useCallback(() => mapHeld.current, []);
+  const onFeatures = useCallback((l: () => void) => { featureListeners.current.add(l); return () => { featureListeners.current.delete(l); }; }, []);
   const [overlays, setOverlays] = useState<GeoOverlay[]>([]);
   const setOverlay = useCallback((k: string, o: Omit<GeoOverlay, 'key'> | undefined) => setOverlays(prev => {
     const rest = prev.filter(x => x.key !== k);
@@ -631,8 +651,8 @@ export function GeoPages({ surfaces, render, layout, title, lede, persist }: { s
   const openKey = order.filter(p => states[p]?.open).join('\n');
   const openPages = useMemo(() => (openKey ? openKey.split('\n') : []), [openKey]);
   const frame = useMemo<GeoFrame>(() => ({ searchSlot, menuSlot, detailsSlot, persist: key, stage, narrow, focus, onFocus, overlays, setOverlay, raiseOver, setDetails, detailsAt, fitDetails, insets: frameInsets,
-    openPages, picked, setPicked, pickSaid, listKeys, listed, openPage }),
-    [searchSlot, menuSlot, detailsSlot, key, stage, narrow, focus, onFocus, overlays, setOverlay, raiseOver, detailsAt, fitDetails, frameInsets, openPages, picked, setPicked, pickSaid, listKeys, listed, openPage]);
+    openPages, picked, setPicked, pickSaid, listKeys, listed, openPage, publishFeatures, mapFeatures, onFeatures }),
+    [searchSlot, menuSlot, detailsSlot, key, stage, narrow, focus, onFocus, publishFeatures, mapFeatures, onFeatures, overlays, setOverlay, raiseOver, detailsAt, fitDetails, frameInsets, openPages, picked, setPicked, pickSaid, listKeys, listed, openPage]);
   const rest = surfaces.filter(s => s !== layout.map && !order.includes(s));
   return (
     <GeoFrameContext.Provider value={frame}>

@@ -104,9 +104,11 @@
 /* select.focus (GEO-D-06): the first column's words are a button that reads in the cell's ink, underlined in the accent,
    so it keeps its contrast on a picked row's tint */
 .bma-table td .as-geo-link { color: inherit; font-weight: inherit; text-decoration: underline; text-decoration-color: var(--bma-color-accent); text-underline-offset: 3px; }
-/* a toolbar action's confirm: a modal over the whole page, the look's panel and its overlay shadow */
-.as-confirm-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / 0.45); }
-.as-confirm { width: min(440px, 100%); box-sizing: border-box; padding: 18px 20px 16px; background: var(--bma-color-surface); color: var(--bma-color-ink); border: 1px solid var(--bma-color-line);
+/* a toolbar action's confirm: a modal over its surface (positioned within the surface, never fixed to the window, so a
+   studio's preview or an app's frame keeps it), the dialog held in view as the page scrolls; the look's panel and its
+   overlay shadow */
+.as-confirm-backdrop { position: absolute; inset: 0; z-index: 1000; min-height: 220px; display: grid; place-items: start center; padding: 16px; box-sizing: border-box; background: rgb(0 0 0 / 0.45); }
+.as-confirm { position: sticky; top: 16px; width: min(440px, 100%); box-sizing: border-box; padding: 18px 20px 16px; background: var(--bma-color-surface); color: var(--bma-color-ink); border: 1px solid var(--bma-color-line);
   border-radius: var(--bma-radius-l, calc(var(--bma-radius) * 1.6)); box-shadow: var(--bma-shadow-overlay, 0 12px 32px rgb(0 0 0 / 0.22)); font-family: var(--bma-font-family); }
 .as-confirm-title { margin: 0 0 8px; font-size: 15px; font-weight: 600; line-height: 20px; }
 .as-confirm-text { margin: 0 0 16px; font-size: var(--bma-font-s); line-height: 1.45; color: var(--bma-color-ink-muted); }
@@ -335,7 +337,10 @@
    to write in one field with the send button inside it, the suggested questions as small chips */
 .as-chat { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
 .as-chat-who { font-size: var(--bma-font-xs); }
-.as-chat .log { flex: 1 1 auto; overflow: auto; max-height: 480px; display: flex; flex-direction: column; gap: 12px; }
+/* the log keeps one height whatever the thread's length, so the Send box under it stays put as lines arrive (the chat
+   polish of 2026-12-16); in the conversation and workspace layouts the chat fills its pane instead. It is the containing
+   block of what it holds, so a visually hidden status inside never stretches the pane around it */
+.as-chat .log { position: relative; flex: 1 1 auto; overflow: auto; height: min(480px, 70vh); display: flex; flex-direction: column; gap: 12px; }
 .as-chat .line { display: flex; flex-direction: column; }
 .as-chat .line.person { align-items: flex-end; }
 .as-chat .line.agent { align-items: flex-start; }
@@ -364,6 +369,27 @@
 .as-chat-progress { display: flex; flex-wrap: wrap; gap: var(--bma-space-s); align-items: center; font-size: var(--bma-font-s); color: var(--bma-color-ink-muted); margin-top: 4px; }
 .as-chat-progress.as-state-stopped, .as-chat-progress.as-state-failed { color: var(--bma-color-ink); border-left: 2px solid var(--bma-color-critical); padding-left: 8px; }
 .as-chat-progress ol { margin: 4px 0 0; padding-left: 18px; }
+/* a sent line before the feed carries it back, and "is thinking" until the agent takes it up (Kismet demo audit, 2026-12-16) */
+.as-chat .line.as-chat-outgoing .bubble { opacity: .78; }
+.as-chat-thinking { display: inline-flex; align-items: baseline; gap: 2px; }
+.as-chat-dots { display: inline-flex; gap: 3px; margin-left: 4px; }
+.as-chat-maplinks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }   /* View on map (Kismet demo, 2026-12-17) */
+.as-chat-maplink { cursor: pointer; border-color: color-mix(in srgb, var(--bma-color-accent) 55%, transparent); }
+.as-chat-maplink::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--bma-color-accent); vertical-align: middle; }
+.as-chat-maplink:hover { background: color-mix(in srgb, var(--bma-color-accent) 14%, transparent); }
+.as-chat-dots i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; opacity: .25; animation: as-chat-dot 1.2s infinite ease-in-out; }
+.as-chat-dots i:nth-child(2) { animation-delay: .2s; }
+.as-chat-dots i:nth-child(3) { animation-delay: .4s; }
+@keyframes as-chat-dot { 0%, 80%, 100% { opacity: .25; transform: none; } 40% { opacity: 1; transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) { .as-chat-dots i { animation: none; opacity: .6; } }
+.as-chat .meta .as-chat-progress { display: inline-flex; margin: 0 0 0 6px; font-size: inherit; }
+/* a waiting line's agent side (thinking, then the progress) is a bubble the size of a one-line answer, where the answer appears */
+.as-chat .line.as-chat-awaiting .bubble { min-height: 3.6em; }
+.as-chat .line.as-chat-awaiting .as-chat-progress { margin-top: 0; }
+/* New messages: of no height, floating over the log's foot (or the window's, when the page scrolls), so it moves nothing */
+.as-chat-new { position: sticky; bottom: 8px; z-index: 2; height: 0; margin-top: -12px; pointer-events: none; }
+.as-chat-new .bma-btn { position: absolute; bottom: 8px; left: 0; right: 0; width: max-content; margin: 0 auto; pointer-events: auto; border-radius: 999px; min-height: 28px; padding: 0 12px; font-size: var(--bma-font-xs);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--bma-color-ink) 18%, transparent); }
 .as-chat .send { display: flex; gap: 6px; align-items: center; padding: 5px; border: 1px solid var(--bma-color-line); border-radius: var(--bma-radius-l, calc(var(--bma-radius) * 1.6)); background: var(--bma-color-field);
   transition: border-color .15s var(--bma-ease, ease), box-shadow .15s var(--bma-ease, ease); }
 .as-chat .send:focus-within { border-color: var(--bma-color-accent); box-shadow: 0 0 0 3px var(--bma-color-accent-soft, color-mix(in srgb, var(--bma-color-accent) 12%, transparent)); }
@@ -434,7 +460,7 @@
 .as-area-tab:focus-visible { outline: 2px solid var(--bma-color-accent); outline-offset: -2px; }
 .as-conversation-tools { grid-area: tools; align-self: center; display: flex; align-items: center; gap: var(--bma-space-s); font-size: var(--bma-font-xs); }
 .as-conversation-body { display: grid; grid-template-columns: var(--as-chat-size, 40%) minmax(0, 1fr); align-items: start; gap: 0; flex: 1 0 auto; background: var(--bma-color-surface); }
-.as-conversation-chat { align-self: stretch; min-height: 0; box-sizing: border-box; padding: 20px 24px; background: var(--bma-color-surface); border-right: 1px solid var(--bma-color-line); }
+.as-conversation-chat { min-height: 0; box-sizing: border-box; padding: 20px 24px; background: var(--bma-color-surface); border-right: 1px solid var(--bma-color-line); }
 /* the banner: one line of plain text, centred, at the very top of the page over the bar and again at its very foot */
 .as-conversation:has(> .as-banner) { --as-banner-h: 24px; }
 .as-banner { flex: none; box-sizing: border-box; height: var(--as-banner-h, 24px); padding: 0 12px; font-family: var(--bma-font-family); font-size: 11px; font-weight: 650; line-height: var(--as-banner-h, 24px);
@@ -444,8 +470,13 @@
 /* the area sticks under the band and is at most the height that shows: 100cqh is the height of the nearest container a
    host sized (container-type: size, such as a preview pane or an app's frame), else the small viewport's, never more */
 .as-conversation-area { position: sticky; top: var(--as-bar-h); max-height: calc(100cqh - var(--as-bar-h)); overflow: auto; box-sizing: border-box; padding: 20px 24px; background: var(--bma-color-surface); }
-/* the thread grows down the page instead of scrolling in a box */
-.as-conversation-chat .as-chat .log { max-height: none; overflow: visible; }
+/* the chat fills the column under the band: the thread scrolls above a Send box that stays put whatever the thread's
+   length (the chat polish of 2026-12-16). The column is the height that shows, as the area is; it and each box that
+   wraps the chat (a surface, a look) are flex columns, so the chat takes the height left by their padding */
+.as-conversation-chat { position: sticky; top: var(--as-bar-h); align-self: start; height: calc(100cqh - var(--as-bar-h) - 2 * var(--as-banner-h, 0px)); overflow: auto; }
+.as-conversation-chat:has(.as-chat), .as-workspace-chat:has(.as-chat) { display: flex; flex-direction: column; }
+.as-conversation-chat :has(.as-chat), .as-workspace-chat :has(.as-chat), .as-conversation-chat .as-chat, .as-workspace-chat .as-chat { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.as-conversation-chat .as-chat .log, .as-workspace-chat .as-chat .log { height: auto; flex: 1 1 0; min-height: 0; }
 .as-conversation-chat .meta b { color: var(--bma-color-info); }
 /* panels on the right: the panel colour, a hairline, square-cornered heads in sentence case */
 .as-conversation-area .bma-window-slot > .bma-window, .as-conversation-area .as-card, .as-conversation-area .a2ui-card { background-color: var(--bma-color-surface); background-image: linear-gradient(var(--bma-color-panel), var(--bma-color-panel)); }
@@ -457,7 +488,7 @@
 /* the narrow rules follow the layout's own width (a container query), never the window's */
 @container as-conversation (max-width: 900px) {
   .as-conversation-body { grid-template-columns: minmax(0, 1fr); }
-  .as-conversation-chat { min-height: 0; border-right: 0; border-bottom: 1px solid var(--bma-color-line); }
+  .as-conversation-chat { position: static; min-height: 0; border-right: 0; border-bottom: 1px solid var(--bma-color-line); }
   .as-conversation-area { position: static; max-height: none; }
   .as-conversation-bar { grid-template-columns: minmax(0, 1fr); grid-template-areas: "title" "tools" "areas"; row-gap: 8px; }
   .as-conversation-tools { justify-self: start; }
@@ -557,6 +588,14 @@
 .as-feature-card dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; font-variant-numeric: tabular-nums; }
 .as-feature-card .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .as-feature-card .actions .bma-btn { min-height: 30px; }
+.as-feature-card .actions .as-related-toggle { grid-column: 1 / -1; }
+.as-feature-card .as-related { border-top: 1px solid var(--bma-color-line); padding-top: 8px; }
+.as-feature-card .as-related ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 260px; overflow-y: auto; }
+.as-feature-card .as-related-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; text-align: left;
+  font: inherit; font-size: 11px; color: inherit; background: transparent; border: 1px solid var(--bma-color-line); border-radius: var(--bma-radius); cursor: pointer; }
+.as-feature-card .as-related-item:hover, .as-feature-card .as-related-item:focus-visible { border-color: var(--bma-color-accent); background: color-mix(in srgb, var(--bma-color-accent) 8%, transparent); }
+.as-feature-card .as-related-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.as-feature-card .as-related-why { white-space: nowrap; }
 /* Ask is the card's call to action: the accent's tint, not a fill, so the map's own primary stays the one fill */
 .as-feature-card .actions .bma-btn.primary { background: var(--bma-color-accent-soft, color-mix(in srgb, var(--bma-color-accent) 12%, transparent)); color: color-mix(in srgb, var(--bma-color-accent) 72%, var(--bma-color-ink)); border-color: var(--bma-color-accent); }
 .as-feature-card .actions .bma-btn.primary:hover { background: color-mix(in srgb, var(--bma-color-accent) 20%, transparent); }
@@ -678,6 +717,22 @@
 .as-watchbox-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; max-height: 100%; overflow: auto; border-top: 1px solid var(--bma-color-line); }
 .as-watchbox-row { display: flex; flex-wrap: wrap; align-items: stretch; border-left: 2px solid transparent; border-bottom: 1px solid var(--bma-color-line); background: transparent; transition: background-color .15s var(--bma-ease, ease); }
 .as-watchbox-row:hover { background: color-mix(in srgb, var(--bma-color-ink) 5%, transparent); }
+.as-watchbox-row.pending { background: color-mix(in srgb, var(--bma-color-accent) 7%, transparent); }   /* a press waits for its answer (Kismet demo audit, 2026-12-16) */
+.as-watchbox-row.pending .as-watchbox-actions .bma-btn:disabled:not(.as-watchbox-working) { opacity: .5; }
+.as-watchbox-working, .as-working { border-color: var(--bma-color-accent); color: var(--bma-color-ink); }
+.as-watchbox-working .as-chat-dots, .as-working .as-chat-dots { margin-left: 6px; }
+.as-working:disabled { opacity: 1; }   /* the pressed button stays legible while the rest wait */
+tr.as-row-pending > td { background: color-mix(in srgb, var(--bma-color-accent) 7%, transparent); }
+.as-watchbox-said { display: inline-flex; align-items: center; gap: 8px; }   /* an action's done words (Kismet demo, 2026-12-17) */
+.as-watchbox-done { font-size: var(--bma-font-s); color: var(--bma-color-good, #3fb950); font-weight: 600; animation: as-done-in .2s ease-out; }
+.as-watchbox-done::before { content: '\2713 '; }
+@keyframes as-done-in { from { opacity: 0; transform: translateX(-4px); } to { opacity: 1; transform: none; } }
+/* a card title the layer explains: dotted, and its meaning in a tip on hover and focus */
+.as-feature-card dt.as-help { position: relative; cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }
+.as-feature-card dt.as-help:hover::after, .as-feature-card dt.as-help:focus-visible::after { content: attr(data-help); position: absolute; left: 0; top: calc(100% + 4px); z-index: 30; width: max-content; max-width: 280px;
+  padding: 8px 10px; border-radius: var(--bma-radius, 6px); background: var(--bma-color-surface, #101418); color: var(--bma-color-ink); border: 1px solid var(--bma-color-line); box-shadow: 0 6px 18px rgba(0,0,0,.35);
+  font-weight: 400; font-size: var(--bma-font-s); line-height: 1.4; text-decoration: none; white-space: normal; }
+@media (prefers-reduced-motion: reduce) { .as-watchbox-done { animation: none; } }
 .as-watchbox-row:has(.as-sev-critical) { border-left-color: var(--bma-color-critical); }
 .as-watchbox-row:has(.as-sev-serious) { border-left-color: var(--bma-color-serious); }
 .as-watchbox-row:has(.as-sev-warning) { border-left-color: var(--bma-color-warning); }
@@ -838,8 +893,8 @@
 .as-workspace-body { position: relative; display: grid; grid-template-columns: var(--as-ws-menu, 0px) auto minmax(0, 1fr) auto var(--as-ws-details, 0px); flex: 1 1 auto; min-height: 0; }
 .as-workspace-menu, .as-workspace-chat, .as-workspace-details { min-height: 0; overflow: auto; box-sizing: border-box; }
 .as-workspace-menu { grid-column: 1; padding: 12px; background: var(--bma-color-panel, var(--bma-color-surface)); border-right: 1px solid var(--bma-color-line); }
+/* the chat fills it, the thread scrolling above a Send box that stays put (rules with the conversation's) */
 .as-workspace-chat { grid-column: 3; padding: 16px 24px; }
-.as-workspace-chat .as-chat .log { max-height: none; overflow: visible; }
 .as-workspace-details { grid-column: 5; display: flex; flex-direction: column; border-left: 1px solid var(--bma-color-line); }
 .as-workspace-divider { width: 6px; cursor: col-resize; background: transparent; touch-action: none; }
 .as-workspace-divider-left { grid-column: 2; }
@@ -952,6 +1007,10 @@
   .as-nav-rail .as-nav-item { flex-direction: column; justify-content: center; gap: 2px; padding: 4px 6px; font-size: 11px; line-height: 13px; text-align: center; }
   .as-nav-rail .as-nav-item.current { box-shadow: inset 0 2px var(--bma-color-accent); border-radius: var(--bma-radius); }
   .as-shell-tabs > .as-tabs .as-tab { min-height: 44px; }
+  /* a phone's targets: buttons, filter chips and a row's open link at least 44 by 44 px (WCAG 2.5.5); a windowed
+     table's fixed rows keep their small buttons (their own rule is more specific) */
+  .as-shell-host .as-shell .bma-btn, .as-shell-host .as-shell .as-chip { min-height: 44px; min-width: 44px; }
+  .as-shell-host .as-shell .as-row-open { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
 }
 /* the grid: 12 columns (or the design's) at 1024 px and wider, 6 from 640 to 1023 px, 1 below, by the grid's own width */
 .as-grid-host { container: as-grid / inline-size; min-width: 0; }
@@ -1040,6 +1099,8 @@
 .as-export-menu[hidden] { display: none; }
 .as-export-menu .bma-btn { width: 100%; justify-content: flex-start; }
 .as-row-open { font: inherit; color: var(--bma-color-accent); background: none; border: 0; padding: 0; text-align: left; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+/* on a selected row's tint the accent loses its contrast: the link reads in the cell's ink, underlined in the accent */
+.bma-table tr[data-selected] .as-row-open { color: inherit; text-decoration-color: var(--bma-color-accent); }
 /* a chart's marks a page filter does not admit are dimmed, never hidden: the shape of the whole stays */
 .as-visualize .dim { opacity: 0.22; }
 .as-visualize .as-mark { cursor: pointer; }
@@ -1132,13 +1193,35 @@
 .as-cal-swatch { flex: none; width: 8px; height: 8px; border-radius: 2px; }
 .as-cal-time { color: var(--bma-color-ink-muted); font-variant-numeric: tabular-nums; }
 .as-cal-list { display: grid; gap: var(--bma-space-s, 8px); }
-.as-cal-week { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .as-cal-col { min-width: 0; padding: 6px; border: 1px solid var(--bma-color-line); border-radius: var(--bma-radius); }
 .as-cal-col.today { border-color: var(--bma-color-accent); }
 .as-cal-col-head { margin: 0 0 4px; font-size: var(--bma-font-s); }
 .as-cal-event, .as-cal-add { min-height: 28px; }
 .as-cal-move { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--bma-color-accent); border-radius: var(--bma-radius); }
-@container as-calendar (max-width: 639px) { .as-cal-week { grid-template-columns: minmax(0, 1fr); } .as-cal-day { height: 56px; } }
+@container as-calendar (max-width: 639px) { .as-cal-day { height: 56px; } }
+/* "+N more": a button that opens the day */
+.as-cal-more { font: inherit; font-size: var(--bma-font-xs, 12px); min-height: 24px; margin-top: 2px; padding: 0 4px; border: 0; background: none; color: var(--bma-color-accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+/* the week and the day: hour slots under an all-day row, a column per day, scrolling sideways on a narrow calendar */
+.as-cal-grid-wrap { overflow-x: auto; min-width: 0; }
+.as-cal-slots { width: 100%; min-width: 0; table-layout: fixed; border-collapse: collapse; }
+.as-cal-slots.as-cal-week { min-width: 640px; }
+.as-cal-slots th { font-size: var(--bma-font-xs, 12px); color: var(--bma-color-ink-muted); font-weight: 600; padding: 4px; }
+.as-cal-slots thead th:first-child, .as-cal-hour { width: 64px; text-align: right; white-space: nowrap; vertical-align: top; }
+.as-cal-slots thead th.today { color: var(--bma-color-ink); box-shadow: inset 0 -2px var(--bma-color-accent); }
+.as-cal-slot { vertical-align: top; height: 40px; padding: 2px 4px; border: 1px solid var(--bma-color-line); overflow: hidden; }
+.as-cal-allday .as-cal-slot { background: color-mix(in srgb, var(--bma-color-ink) 3%, transparent); }
+.as-cal-slot[aria-selected="true"] { box-shadow: inset 0 0 0 2px var(--bma-color-accent); }
+.as-cal-slot:focus-visible { outline: 2px solid var(--bma-color-accent); outline-offset: -2px; }
+/* a legend whose categories filter the page (categoryAction): each a pressable chip */
+.as-cal-category { font: inherit; display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 8px; border: 1px solid var(--bma-color-line); border-radius: 999px; background: transparent; color: var(--bma-color-ink); cursor: pointer; }
+.as-cal-category[aria-pressed="true"] { border-color: var(--bma-color-accent); background: var(--bma-color-accent-soft, color-mix(in srgb, var(--bma-color-accent) 12%, transparent)); font-weight: 600; }
+/* a lane's head that filters the page (laneAction) */
+.as-board-lane-btn { font: inherit; font-weight: 600; min-height: 28px; padding: 0 8px; border: 1px solid transparent; border-radius: var(--bma-radius); background: transparent; color: var(--bma-color-ink); cursor: pointer; }
+.as-board-lane-btn:hover { border-color: var(--bma-color-line); }
+.as-board-lane-btn[aria-pressed="true"] { border-color: var(--bma-color-accent); background: var(--bma-color-accent-soft, color-mix(in srgb, var(--bma-color-accent) 12%, transparent)); }
+.as-board-lane-btn:focus-visible, .as-cal-category:focus-visible, .as-cal-more:focus-visible { outline: 2px solid var(--bma-color-accent); outline-offset: 2px; }
+.as-board-card { cursor: pointer; }
+.as-board-card[draggable="true"]:active { cursor: grabbing; }
 .as-richeditor { display: grid; gap: 6px; min-width: 0; }
 .as-richeditor-label { font-size: var(--bma-font-s); font-weight: 600; }
 .as-richeditor-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; }

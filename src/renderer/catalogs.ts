@@ -12,6 +12,51 @@ import { basicCatalog } from '@a2ui/web_core/v1_0';
 import { OPEN_IMPLEMENTATIONS } from '../generated/registry';
 import type { Implementation } from './implementation';
 import { CLIENT_FUNCTIONS, CLIENT_FUNCTIONS_CATALOG } from './functions';
+import { faultText } from './ErrorBoundary';
+
+/** The event a basic node that could not draw sends up its page: Surfaces names it in a problem. */
+export const FAULT_EVENT = 'as-fault';
+const GUARDED = Symbol.for('agentspaces.a2ui-react.guarded');
+const FAULT = Symbol.for('agentspaces.a2ui-react.fault');
+type GuardedElement = HTMLElement & { node?: { componentId?: string; id?: string }; [FAULT]?: string };
+
+/**
+ * The per-node boundary of the A2UI basic catalog's components (Text, Button, Column and the rest). They are web_core's
+ * custom elements, drawn by Lit, not by React, so React's boundary around this package's own components (define) never
+ * sees their faults: a basic node that throws while it draws would leave its stale drawing and an unhandled rejection.
+ * Each element's render is wrapped once: a fault draws the same notice as a component's (its type and id, role alert)
+ * in place of the node, its siblings and its parent keep drawing, and the fault goes up the page as FAULT_EVENT (once
+ * per message) for the page's problem list. The node's next update draws it again.
+ */
+export function guardElement(impl: { name: string; element?: unknown }): void {
+  const ctor = impl.element as { prototype?: { render?: (...a: unknown[]) => unknown; [GUARDED]?: boolean } } | undefined;
+  const proto = ctor?.prototype;
+  if (!proto || typeof proto.render !== 'function' || Object.prototype.hasOwnProperty.call(proto, GUARDED)) return;
+  const render = proto.render;
+  proto.render = function (this: GuardedElement, ...args: unknown[]) {
+    try {
+      const out = render.apply(this, args);
+      this[FAULT] = undefined;
+      return out;
+    } catch (e) {
+      const id = this.node?.componentId ?? this.node?.id ?? '';
+      const message = e instanceof Error ? e.message : String(e);
+      const notice = this.ownerDocument.createElement('div');
+      notice.className = 'as-fault';
+      notice.setAttribute('role', 'alert');
+      notice.dataset.faultId = id;
+      notice.dataset.faultType = impl.name;
+      notice.textContent = faultText(impl.name, id);
+      if (this[FAULT] !== message) {
+        this[FAULT] = message;
+        this.dispatchEvent(new CustomEvent(FAULT_EVENT, { bubbles: true, composed: true, detail: { id, type: impl.name, message } }));
+      }
+      return notice;
+    }
+  };
+  Object.defineProperty(proto, GUARDED, { value: true });
+}
+for (const c of basicCatalog.components.values()) guardElement(c as unknown as { name: string; element?: unknown });
 
 const registered: Record<string, Record<string, Implementation>> = Object.fromEntries(Object.entries(OPEN_IMPLEMENTATIONS).map(([id, impls]) => [id, { ...impls }]));
 /**

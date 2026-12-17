@@ -399,3 +399,25 @@ test('each window chip shows its label under its icon, the window glyph for a na
   assert.ok(container.querySelector('.as-geo-bar .as-geo-menu'), 'the chips are a row of the bar, not of the map');
   await unmount();
 });
+
+test('a window\'s tab strip needs the same width whether its tabs fit or overflow (Kismet demo audit, 2026-12-16)', () => {
+  // happy-dom lays nothing out: the strip's and its tabs' boxes are given, as Chrome measured Patterns' six tabs
+  const body = document.createElement('div');
+  const strip = document.createElement('div');
+  strip.setAttribute('role', 'tablist');
+  body.appendChild(strip);
+  const tabs = [];
+  for (let i = 0; i < 6; i++) { const t = document.createElement('button'); t.setAttribute('role', 'tab'); strip.appendChild(t); tabs.push(t); }
+  const lay = (scrollWidth, clientWidth) => {
+    Object.defineProperty(strip, 'scrollWidth', { configurable: true, get: () => scrollWidth });
+    Object.defineProperty(strip, 'clientWidth', { configurable: true, get: () => clientWidth });
+    tabs.forEach((t, i) => { t.getBoundingClientRect = () => ({ left: 20 + i * 90, right: 20 + i * 90 + 85, top: 0, bottom: 30, width: 85, height: 30 }); });
+  };
+  lay(543, 298);   // the window at its narrow default: the tabs overflow
+  const narrow = ui.tableNeed(body, 360);
+  lay(559, 559);   // the window widened to that need: the tabs fit, and the strip's scrollWidth is its box's
+  const wide = ui.tableNeed(body, 621);
+  assert.ok(narrow > 360, 'the narrow window is asked to widen: ' + narrow);
+  assert.equal(wide, narrow, 'a window wide enough keeps the need, so it never falls back to narrow and widens again');
+  assert.equal(ui.tableNeed(document.createElement('div'), 400), 0, 'no table and no tabs: no need');
+});

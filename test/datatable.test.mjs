@@ -217,3 +217,44 @@ test('a table says while its rows have not arrived, and when the value at its pa
   assert.match(arrived.container.textContent, /No task yet\./, 'once the page\'s data came, a path it lacks is empty, not loading');
   await arrived.unmount();
 });
+
+test('a dispatching row action marks its row pending until the page\'s data changes; a pick or an open never waits (Kismet demo audit, 2026-12-16)', async () => {
+  const rows = [{ name: 'drive-sample.ekjson', state: 'done' }, { name: 'field-sites.csv', state: 'ready' }];
+  const p = await page([{ id: 'sets', component: 'DataTable', columns: [{ key: 'name', title: 'File' }, { key: 'state', title: 'State' }], rows: '/datasets',
+    rowActions: [{ action: 'replay-dataset', label: 'Replay' }, { action: 'show-dataset', label: 'Show' }] }], { datasets: rows, analysis: [{ text: 'drive' }] });
+  const tr = n => p.container.querySelectorAll('tbody tr')[n];
+  const btn = (n, label) => [...tr(n).querySelectorAll('.as-row-actions button')].find(b => b.textContent === label);
+  await click(btn(1, 'Show'));
+  assert.equal(p.actions.at(-1).name, 'show-dataset');
+  assert.ok(tr(1).classList.contains('as-row-pending'), 'the row is pending at once');
+  assert.ok(btn(1, 'Show').classList.contains('as-working'));
+  assert.equal(btn(1, 'Replay').disabled, true, 'the row\'s other actions wait');
+  assert.equal(btn(0, 'Show').disabled, false, 'other rows do not');
+  await p.push('/analysis', [{ text: 'field-sites' }]);
+  assert.equal(tr(1).classList.contains('as-row-pending'), false, 'the page\'s data changed: the answer came');
+  assert.equal(btn(1, 'Replay').disabled, false);
+  await p.unmount();
+});
+
+test('a toolbar press waits for the page\'s data with its buttons held, says Done. after, and a refusal ends it at once (Kismet demo audit, 2026-12-16)', async () => {
+  const p = await page([{ id: 'tools', component: 'Toolbar', actions: [{ label: 'Unacknowledge all', action: 'unacknowledge-all' }, { label: 'Clear alerts', action: 'clear-alerts' }] }],
+    { alertPoints: [{ id: 'a1', acknowledged: 'by dave' }] });
+  const btn = label => [...p.container.querySelectorAll('.bma-toolbar button')].find(b => b.textContent === label);
+  await click(btn('Unacknowledge all'));
+  assert.equal(p.actions.at(-1).name, 'unacknowledge-all');
+  assert.ok(btn('Unacknowledge all').classList.contains('as-working'), 'the pressed button works');
+  assert.equal(btn('Unacknowledge all').disabled, true, 'a second press waits');
+  assert.equal(btn('Clear alerts').disabled, false, 'the others stay free');
+  // the host says it passed the action on: not yet Done., the answer has not come
+  await p.push('/form/tools/_outcome', { state: 'saved', n: 1 });
+  assert.equal(p.container.querySelector('.as-outcome'), null, 'no Done. while it waits');
+  await p.push('/alertPoints', [{ id: 'a1' }]);
+  assert.equal(btn('Clear alerts').disabled, false, 'the answer came');
+  assert.equal(p.container.querySelector('.as-outcome')?.textContent, 'Done.');
+  await click(btn('Clear alerts'));
+  assert.ok(btn('Clear alerts').classList.contains('as-working'));
+  await p.push('/form/tools/_outcome', { state: 'refused', message: 'needs the analyst role', n: 2 });
+  assert.equal(btn('Clear alerts').classList.contains('as-working'), false, 'a refusal ends the wait');
+  assert.match(p.container.querySelector('.as-outcome').textContent, /analyst role/);
+  await p.unmount();
+});

@@ -2,15 +2,15 @@
   "inputs": {
     "agentspaces-viz": {
       "path": "agentspaces-a2ui/src/main/resources/catalogs/agentspaces-viz/catalog.json",
-      "sha256": "9916afd776e51efec8591c8bdc3f8441a9e7cb5b3d8cd2435446ca861a7696cc"
+      "sha256": "18c01c6f7a2f76765460207219d7616000170a06b8f1c0f56e3a22b2b00ac285"
     },
     "agentspaces-widgets": {
       "path": "agentspaces-a2ui/src/main/resources/catalogs/agentspaces-widgets/catalog.json",
-      "sha256": "c6a4237bbb3211dbdac68c7b7c196ca02e08d6d90048e9a2bc69a25a8de3f703"
+      "sha256": "0526d3e725953bbe3dcdc7bc5c444522e788d6e3cb61737dca50b85f5f7f1ee6"
     },
     "agentspaces-geo": {
       "path": "agentspaces-a2ui-geo/src/main/resources/catalogs/agentspaces-geo/catalog.json",
-      "sha256": "3647b85f54605fe4b484fc736424b162b458e91049781a6aac5bc6210e48b2e8"
+      "sha256": "89e1c834e8254d056d6f2d9f2cc40bb925f6e189e0b4ad11802e70fb3140ac92"
     },
     "agentspaces-blocks": {
       "path": "agentspaces-a2ui/src/main/resources/catalogs/agentspaces-blocks/catalog.json",
@@ -18,7 +18,7 @@
     },
     "agentspaces-work": {
       "path": "agentspaces-a2ui/src/main/resources/catalogs/agentspaces-work/catalog.json",
-      "sha256": "6f3b7589bb67b8a735cfd885494895926e3538a0b28cd0b6f01b15825af1cf59"
+      "sha256": "8b08a7b74c0f5295e4c012dc5999f6982fc1a6b0d57e9f8f11903529db507ff1"
     },
     "goldens": {
       "path": "agentspaces-a2ui/src/test/resources/golden/surfaces.json",
@@ -43,7 +43,7 @@
   },
   "outputs": {
     "catalogs.ts": "9998e5318ceab049f6d8fd0fabf0acc7764fa62a6eb7f34b609a774631086680",
-    "props.ts": "8688a329922095bc87fc88d2d55fbb5555f54f1e179ec86cd58a01b6f7618d7f",
+    "props.ts": "08030eb42982e3237293dd3781e2ce8d6aee8de207f4617137b5947e3e566b69",
     "registry.ts": "483cc43e2ae2076a0c89ceedf4edfb18f1f43aec452e3e03c6486de0d4d89e90",
     "work-registry.ts": "9304836bd9629c131f69a45b2824a6a01671808612e824c28d54dd507e116aea",
     "goldens.ts": "f371eb5c98c13fe32b0f54326357e19533836ca18b808243f0b3e35e05ca86c1",

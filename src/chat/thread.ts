@@ -166,11 +166,14 @@ export function chatThread<T extends ChatLine>(lines: readonly T[], key: string,
 
 /** One step an agent took on a line: what it read, the tool it called, what it wrote. */
 export interface Step { label?: unknown; kind?: unknown; ref?: unknown; at?: unknown }
-/** A ChatProgress row as a page reads it. */
-export interface Progress { id?: unknown; key?: unknown; inReplyTo?: unknown; agent?: unknown; state?: unknown; steps?: unknown; at?: unknown }
+/**
+ * A ChatProgress row as a page reads it. Version 2 adds `message`, the sentence the person reads, and `code`, a short
+ * word saying why (SPEC §6.1a.7); a version 1 row has neither.
+ */
+export interface Progress { id?: unknown; key?: unknown; inReplyTo?: unknown; agent?: unknown; state?: unknown; steps?: unknown; at?: unknown; message?: unknown; code?: unknown }
 
-/** The A2A task states (A2A specification, TaskState), in the order the records name them. */
-export const TASK_STATES = ['submitted', 'working', 'input-required', 'completed', 'failed', 'canceled'] as const;
+/** The A2A task states (A2A 1.0 TaskState): the six of version 1, then rejected and auth-required. */
+export const TASK_STATES = ['submitted', 'working', 'input-required', 'completed', 'failed', 'canceled', 'rejected', 'auth-required'] as const;
 export type TaskState = typeof TASK_STATES[number];
 
 /** The steps of a progress row, at most twenty, each with its words. */
@@ -180,17 +183,46 @@ export function stepsOf(p: Progress | undefined): Array<{ label: string; kind: s
 }
 
 /**
- * The progress line of a person's line in the A2A words: "submitted", "working: <the last step>", "needs your input",
- * and nothing once the answer is in (completed) or the agent gave up (failed and canceled say so themselves).
+ * The ref of the step that said why a line failed before ChatProgress version 2 (the chat feel build of 2026-12-16).
+ * Agents now write the reason as the row's `message`; this and {@link stopReason} read the old step on version 1 rows
+ * from older agents, and go in 0.9.0 (SPEC §6.1a.7).
+ */
+export const REASON_REF = 'reason';
+
+/**
+ * Why a failed version 1 row stopped: its last step when that is the old reason step, else empty. A row that carries
+ * `message` (version 2) never reads the step. Goes in 0.9.0.
+ */
+export function stopReason(p: Progress | undefined): string {
+  if (p?.message != null) return '';
+  const steps = stepsOf(p);
+  const last = steps[steps.length - 1];
+  return last && last.ref === REASON_REF ? last.label.trim() : '';
+}
+
+/** The words of the well-known codes (SPEC §6.1a.7) for a row with no message of its own. */
+const CODE_WORDS: Record<string, string> = {
+  guardrail: 'A safety check declined the request', budget: 'The allowance is used up for now', 'no-model': 'No model is available right now',
+  'model-refused': 'The model provider turned the agent down', busy: 'The model is busy right now', timeout: 'The model did not answer',
+  'run-stuck': 'The plan could not go on', confirm: 'needs your confirmation', 'sign-in': 'needs your sign-in', consent: 'needs your consent',
+};
+
+/**
+ * The progress line of a person's line in the A2A words: "submitted", "working: <the last step>", "needs your input" or
+ * "needs your sign-in", and nothing once the answer is in (completed). A line that failed, was rejected or waits reads
+ * the agent's `message` first, then its code's words, then the stock words.
  */
 export function progressWords(p: Progress | undefined): string {
   const state = String(p?.state ?? '');
   const steps = stepsOf(p);
+  const said = String(p?.message ?? '').trim() || CODE_WORDS[String(p?.code ?? '')] || '';
   switch (state) {
     case 'submitted': return 'submitted';
     case 'working': return steps.length ? 'working: ' + steps[steps.length - 1].label : 'working';
-    case 'input-required': return 'needs your input';
-    case 'failed': return 'The agent stopped';
+    case 'input-required': return said || 'needs your input';
+    case 'auth-required': return said || 'needs your sign-in';
+    case 'failed': return said || stopReason(p) || 'The agent stopped';
+    case 'rejected': return said || 'The agent declined this request';
     case 'canceled': return 'stopped at your request';
     default: return '';
   }

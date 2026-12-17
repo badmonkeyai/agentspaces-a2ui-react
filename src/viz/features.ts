@@ -7,7 +7,7 @@
 // left out, GEO-F-04), the kind filter, the colour of each feature (its style, else its kind's, else the layer's, else
 // the look's categorical hue for the layer's turn, GEO-M-01), bounds, the grid clusters a layer draws below its zoom
 // (GEO-M-04), the search over labels, ids and named properties (GEO-S-01), and the card's fields and age (GEO-S-03).
-import { ICON_NAMES, type IconName } from './geo';
+import { ICON_NAMES, inside, type IconName } from './geo';
 import { hexRing, hexCenter, tryParseHex } from '../geo/hexgrid';
 import { rampColor, rampDomain, type RampDomain } from './ramp';
 import { rowFilterOf, rowTest, type RowFilter } from './filter';
@@ -20,10 +20,12 @@ export interface Feature {
   severity?: string; links?: Array<{ rel: string; id: string }>;
   /** A hex layer's hexagon (srad/agentspaces-geo.md GEO-M-11): its id, its centre as [longitude, latitude], and the row it draws. */
   hex?: { id: string; centre: [number, number]; row: Record<string, unknown> };
+  /** What a card's titles mean, by title (a hex layer's card help, the owner's ask of 2026-12-17): shown on hover and focus. */
+  help?: Record<string, string>;
 }
 export interface FeatureKindRow { kind: string; label?: string; style?: Style; fields?: string[] }
 /** How a hex layer reads its rows (the catalog's GeoMap layer hexes). */
-export interface HexesSpec { id: string; value: string; size?: number; label?: string; card?: Array<{ key: string; title: string }> }
+export interface HexesSpec { id: string; value: string; size?: number; label?: string; card?: Array<{ key: string; title: string; help?: string }> }
 export interface FeatureLayerSpec { path: string; kind?: string; label?: string; style?: Style; cluster?: { below?: number }; pick?: unknown; hexes?: unknown; filter?: unknown; labels?: unknown; fitNew?: unknown }
 export interface FeatureLayer extends FeatureLayerSpec {
   index: number;
@@ -149,7 +151,8 @@ export function kindOf(kinds: readonly FeatureKindRow[], kind: string): FeatureK
 export function hexesSpecOf(v: unknown): HexesSpec | undefined {
   const h = v as { id?: unknown; value?: unknown; size?: unknown; label?: unknown; card?: unknown } | null | undefined;
   if (!h || typeof h !== 'object' || typeof h.id !== 'string' || !h.id || typeof h.value !== 'string' || !h.value) return undefined;
-  const card = Array.isArray(h.card) ? h.card.filter((c): c is { key: string; title: string } => Boolean(c) && typeof c.key === 'string' && c.key !== '' && typeof c.title === 'string' && c.title.trim() !== '') : [];
+  const card = Array.isArray(h.card) ? h.card.filter((c): c is { key: string; title: string; help?: string } => Boolean(c) && typeof c.key === 'string' && c.key !== '' && typeof c.title === 'string' && c.title.trim() !== '')
+    .map(c => ({ key: c.key, title: c.title, ...(typeof c.help === 'string' && c.help.trim() ? { help: c.help.trim() } : {}) })) : [];
   return { id: h.id, value: h.value, ...(typeof h.size === 'number' && Number.isInteger(h.size) ? { size: h.size } : {}), ...(typeof h.label === 'string' && h.label ? { label: h.label } : {}),
     ...(card.length ? { card } : {}) };
 }
@@ -189,8 +192,9 @@ function hexFeatures(rows: readonly unknown[], spec: FeatureLayerSpec, h: HexesS
     const label = h.label && typeof x.row[h.label] === 'string' && x.row[h.label] ? (x.row[h.label] as string) : x.id;
     // the card's columns under their titles, when the layer names them (§10.13); the selectAction's row keeps every column
     const properties = h.card ? Object.fromEntries(h.card.filter(c => x.row[c.key] !== undefined && x.row[c.key] !== null && x.row[c.key] !== '').map(c => [c.title.trim(), x.row[c.key]])) : { ...x.row };
+    const help = h.card?.some(c => c.help) ? Object.fromEntries(h.card.filter(c => c.help).map(c => [c.title.trim(), c.help!])) : undefined;
     return { id: x.id, kind: x.kind, label, geometry: { type: 'Polygon', coordinates: [hexRing(x.id)] }, properties, style: { color, fill: color, stroke: color, opacity, width: own.width ?? 1 },
-      at: typeof x.row.at === 'string' ? x.row.at : '', hex: { id: x.id, centre: [lon, lat], row: x.row } };
+      at: typeof x.row.at === 'string' ? x.row.at : '', hex: { id: x.id, centre: [lon, lat], row: x.row }, ...(help ? { help } : {}) };
   });
   return { features, domain, held: held.length, kept: kept.length };
 }
@@ -404,13 +408,13 @@ export const geoState = (map: string) => ({
 export const MAX_PICKED = 8;
 
 /** How a layer reads the pick set: the property that holds a feature's key, which features it draws, and whether a change fits the view. */
-export interface PickSpec { by: string; show: 'picked' | 'all'; fit: boolean }
+export interface PickSpec { by: string; show: 'picked' | 'all'; fit: boolean; /** false: drawn whatever another pick layer draws for the key (2026-12-17). */ once?: boolean }
 
 /** A layer's pick as the catalog gives it, or nothing when it has none or it does not read. */
 export function pickSpecOf(v: unknown): PickSpec | undefined {
-  const p = v as { by?: unknown; show?: unknown; fit?: unknown } | null | undefined;
+  const p = v as { by?: unknown; show?: unknown; fit?: unknown; once?: unknown } | null | undefined;
   if (!p || typeof p !== 'object' || typeof p.by !== 'string' || !p.by || (p.show !== 'picked' && p.show !== 'all')) return undefined;
-  return { by: p.by, show: p.show, fit: p.fit === true };
+  return { by: p.by, show: p.show, fit: p.fit === true, ...(p.once === false ? { once: false } : {}) };
 }
 
 /** A pick set as it is held: the strings of a list, each once, in order, at most max. */
@@ -437,6 +441,74 @@ export function pickHue(index: number, hues: readonly string[]): string {
 export function pickKeyOf(f: Feature, by: string): string | undefined {
   const v = f.properties[by];
   return typeof v === 'string' && v ? v : typeof v === 'number' && Number.isFinite(v) ? String(v) : undefined;
+}
+
+/** A map's related toggle (the catalog's GeoMap related; the owner, 2026-12-17): the kind its card lists, the words, the meters of a place. */
+export interface RelatedSpec { kind: string; label: string; near: number }
+/** A related feature and why: its key (the same device), a link, or its place. */
+export interface RelatedHit { feature: Feature; why: 'key' | 'link' | 'place'; /** the key both share, when why is key */ key?: string }
+/** The meters within which a related feature's place counts as the shown feature's place, by default. */
+export const RELATED_NEAR_M = 150;
+/** The most related features a card lists; it says how many more there are. */
+export const RELATED_MAX = 12;
+
+/** A map's related toggle as the card reads it, or nothing when the map has none or it does not read. */
+export function relatedSpecOf(v: unknown): RelatedSpec | undefined {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+  const r = v as Record<string, unknown>;
+  if (typeof r.kind !== 'string' || !r.kind.trim()) return undefined;
+  const label = typeof r.label === 'string' && r.label.trim() ? r.label.trim() : 'alerts';
+  const near = typeof r.near === 'number' && Number.isFinite(r.near) && r.near >= 0 ? Math.min(5000, r.near) : RELATED_NEAR_M;
+  return { kind: r.kind.trim(), label, near };
+}
+
+const EARTH_RADIUS_M = 6_371_008.8;
+/** The great-circle distance between two [longitude, latitude] positions, in meters. */
+function metersApart(a: readonly number[], b: readonly number[]): number {
+  const rad = Math.PI / 180;
+  const h = Math.sin(((b[1] - a[1]) * rad) / 2) ** 2 + Math.cos(a[1] * rad) * Math.cos(b[1] * rad) * Math.sin(((b[0] - a[0]) * rad) / 2) ** 2;
+  return 2 * EARTH_RADIUS_M * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/** A shape's outer rings: a polygon's, or each of a multipolygon's; none for a point or a line. */
+function outerRings(g: Geometry): [number, number][][] {
+  const c = g.coordinates as unknown;
+  if (g.type === 'Polygon' && Array.isArray(c) && Array.isArray(c[0])) return [c[0] as [number, number][]];
+  if (g.type === 'MultiPolygon' && Array.isArray(c)) return (c as unknown[]).filter(Array.isArray).map(p => (p as unknown[])[0] as [number, number][]).filter(Array.isArray);
+  return [];
+}
+
+/**
+ * The features of the related kind that bear on a feature (the owner, 2026-12-17: "show related alerts" on the details
+ * card): those sharing its pick key (the same key in their layer, or the key as a whole word in their label or one of
+ * their texts, as a meetup's alert names its devices), those whose place is inside its area or within near meters of
+ * its points or line, and those linked to or from it. The feature itself is never one. Those of its key and its links
+ * first, then those of its place; within each the most severe first, then the newest, then by id.
+ */
+export function relatedFeatures(f: Feature, layer: FeatureLayer | undefined, layers: readonly FeatureLayer[], spec: RelatedSpec): RelatedHit[] {
+  const key = layer?.picks ? pickKeyOf(f, layer.picks.by) : undefined;
+  const word = key ? new RegExp('(^|[^\\p{L}\\p{N}])' + key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}\\p{N}])', 'u') : undefined;
+  const rings = outerRings(f.geometry);
+  const points = rings.length ? [] : positionsOf(f.geometry);
+  const linked = new Set((f.links ?? []).map(l => l.id));
+  const out = new Map<string, RelatedHit>();
+  for (const l of layers) {
+    for (const c of l.features) {
+      if (c.id === f.id || out.has(c.id) || !kindMatches(spec.kind, c.kind)) continue;
+      let why: RelatedHit['why'] | undefined;
+      if (key && word && ((l.picks ? pickKeyOf(c, l.picks.by) === key : false) || word.test(c.label) || Object.values(c.properties).some(v => typeof v === 'string' && word.test(v)))) why = 'key';
+      else if (linked.has(c.id) || (c.links ?? []).some(x => x.id === f.id)) why = 'link';
+      else {
+        const at = anchorOf(c);
+        if (at && (rings.some(r => inside(at[1], at[0], r)) || (spec.near > 0 && points.some(p => metersApart(p, at) <= spec.near)))) why = 'place';
+      }
+      if (why) out.set(c.id, why === 'key' ? { feature: c, why, key } : { feature: c, why });
+    }
+  }
+  const t = (x: Feature) => Date.parse(x.at) || 0;
+  const rank = { key: 0, link: 0, place: 1 };
+  return [...out.values()].sort((a, b) => rank[a.why] - rank[b.why] || (SEVERITY_RANK[b.feature.severity ?? ''] ?? -1) - (SEVERITY_RANK[a.feature.severity ?? ''] ?? -1)
+    || t(b.feature) - t(a.feature) || a.feature.id.localeCompare(b.feature.id));
 }
 
 /** A shape's family: a point, a line or an area, so a key's route and its stops are both drawn but no route twice. */
@@ -466,7 +538,8 @@ export interface PickView {
 export function applyPicks(layers: readonly FeatureLayer[], picked: readonly string[], hues: readonly string[]): PickView {
   const at = new Map(picked.map((k, i) => [k, i] as const));
   const owner = new Map<string, number>();
-  const pickLayers = layers.filter(l => l.picks).sort((a, b) => (a.picks!.show === 'all' ? 0 : 1) - (b.picks!.show === 'all' ? 0 : 1) || a.index - b.index);
+  // a layer of once false draws its picked features whatever the others draw, and claims no key and shape of theirs
+  const pickLayers = layers.filter(l => l.picks && l.picks.once !== false).sort((a, b) => (a.picks!.show === 'all' ? 0 : 1) - (b.picks!.show === 'all' ? 0 : 1) || a.index - b.index);
   if (at.size) {
     for (const l of pickLayers) {
       for (const f of l.features) {
@@ -495,7 +568,7 @@ export function applyPicks(layers: readonly FeatureLayer[], picked: readonly str
         continue;
       }
       const fam = familyOf(f.geometry);
-      if (owner.get(k + '\u0000' + fam) !== l.index) continue;
+      if (l.picks.once !== false && owner.get(k + '\u0000' + fam) !== l.index) continue;
       kept.push(f);
       hue.set(f.id, pickHue(i, hues));
       if (l.picks.fit) fit.push(f);
@@ -694,4 +767,16 @@ export function fitPadding(insets: MapInsets | undefined, base: number, width: n
   const [left, right] = fit(i.left, i.right, width);
   const [top, bottom] = fit(i.top, i.bottom, height);
   return { top: base + top, right: base + right, bottom: base + bottom, left: base + left };
+}
+
+/**
+ * The next step of a click cycle on a map (the owner, 2026-12-17): a click within CYCLE_PX of the last one, over the
+ * same features in the same order, selects the next one down the stack, wrapping to the topmost; any other click starts
+ * at the topmost. The stack is the features under the click, topmost first.
+ */
+export const CYCLE_PX = 6;
+export function stackStep(prev: { x: number; y: number; ids: readonly string[]; i: number } | undefined, x: number, y: number, ids: readonly string[]):
+  { x: number; y: number; ids: string[]; i: number } {
+  const same = Boolean(prev) && Math.hypot(prev!.x - x, prev!.y - y) <= CYCLE_PX && prev!.ids.length === ids.length && prev!.ids.every((v, k) => v === ids[k]);
+  return { x, y, ids: [...ids], i: same ? (prev!.i + 1) % ids.length : 0 };
 }

@@ -5435,6 +5435,293 @@ export const GOLDENS: GoldenSurface[] = [
     "surfaceId": "richeditor"
   },
   {
+    "catalogId": "agentspaces-work",
+    "envelopes": [
+      {
+        "createSurface": {
+          "catalogId": "agentspaces-work",
+          "surfaceId": "calendar-resource"
+        },
+        "version": "1.0"
+      },
+      {
+        "updateComponents": {
+          "components": [
+            {
+              "children": [
+                "crews"
+              ],
+              "component": "Column",
+              "id": "root"
+            },
+            {
+              "categoryField": "kind",
+              "component": "Calendar",
+              "date": "2026-12-14",
+              "endField": "end",
+              "id": "crews",
+              "resourceField": "crew",
+              "resources": [
+                {
+                  "label": "North crew",
+                  "value": "north"
+                },
+                {
+                  "label": "South crew",
+                  "value": "south"
+                }
+              ],
+              "rows": "/visits",
+              "startField": "start",
+              "title": "Crews",
+              "titleField": "title",
+              "view": "resource"
+            }
+          ],
+          "surfaceId": "calendar-resource"
+        },
+        "version": "1.0"
+      },
+      {
+        "updateDataModel": {
+          "path": "/",
+          "surfaceId": "calendar-resource",
+          "value": {
+            "visits": [
+              {
+                "_key": "v-1",
+                "crew": "north",
+                "kind": "roof",
+                "start": "2026-12-14",
+                "title": "Roof inspection"
+              },
+              {
+                "_key": "v-2",
+                "crew": "south",
+                "end": "2026-12-16T11:00:00Z",
+                "kind": "water",
+                "start": "2026-12-16T09:30:00Z",
+                "title": "Basement survey"
+              }
+            ]
+          }
+        },
+        "version": "1.0"
+      }
+    ],
+    "expectText": [
+      "Crews",
+      "North crew",
+      "South crew",
+      "Roof inspection",
+      "Basement survey"
+    ],
+    "name": "Calendar",
+    "state": "resource",
+    "surfaceId": "calendar-resource"
+  },
+  {
+    "catalogId": "agentspaces-work",
+    "envelopes": [
+      {
+        "createSurface": {
+          "catalogId": "agentspaces-work",
+          "surfaceId": "richeditor-table"
+        },
+        "version": "1.0"
+      },
+      {
+        "updateComponents": {
+          "components": [
+            {
+              "children": [
+                "rooms"
+              ],
+              "component": "Column",
+              "id": "root"
+            },
+            {
+              "component": "RichEditor",
+              "id": "rooms",
+              "label": "Rooms inspected",
+              "value": "/rooms"
+            }
+          ],
+          "surfaceId": "richeditor-table"
+        },
+        "version": "1.0"
+      },
+      {
+        "updateDataModel": {
+          "path": "/",
+          "surfaceId": "richeditor-table",
+          "value": {
+            "rooms": "| Room | Damage |\n| --- | --- |\n| Kitchen | Water |\n| Hall | None |"
+          }
+        },
+        "version": "1.0"
+      }
+    ],
+    "expectText": [
+      "Rooms inspected"
+    ],
+    "name": "RichEditor",
+    "state": "table",
+    "surfaceId": "richeditor-table"
+  },
+  {
+    "catalogId": "agentspaces-work",
+    "envelopes": [
+      {
+        "createSurface": {
+          "catalogId": "agentspaces-work",
+          "surfaceId": "flowcanvas"
+        },
+        "version": "1.0"
+      },
+      {
+        "updateComponents": {
+          "components": [
+            {
+              "children": [
+                "routing"
+              ],
+              "component": "Column",
+              "id": "root"
+            },
+            {
+              "component": "FlowCanvas",
+              "grid": 16,
+              "id": "routing",
+              "palette": [
+                {
+                  "label": "Intake",
+                  "ports": [
+                    {
+                      "direction": "out",
+                      "id": "out",
+                      "type": "claim"
+                    }
+                  ],
+                  "type": "intake"
+                },
+                {
+                  "fields": [
+                    {
+                      "label": "Reviewer",
+                      "name": "reviewer"
+                    },
+                    {
+                      "label": "Limit",
+                      "name": "limit",
+                      "type": "number"
+                    }
+                  ],
+                  "label": "Review",
+                  "ports": [
+                    {
+                      "direction": "in",
+                      "id": "in",
+                      "type": "claim"
+                    },
+                    {
+                      "direction": "out",
+                      "id": "out",
+                      "type": "claim"
+                    }
+                  ],
+                  "type": "review"
+                },
+                {
+                  "label": "Payout",
+                  "ports": [
+                    {
+                      "direction": "in",
+                      "id": "in",
+                      "type": "claim"
+                    }
+                  ],
+                  "shape": "ellipse",
+                  "type": "payout"
+                }
+              ],
+              "title": "Claim routing",
+              "value": "/flow"
+            }
+          ],
+          "surfaceId": "flowcanvas"
+        },
+        "version": "1.0"
+      },
+      {
+        "updateDataModel": {
+          "path": "/",
+          "surfaceId": "flowcanvas",
+          "value": {
+            "flow": {
+              "edges": [
+                {
+                  "from": "n-1",
+                  "fromPort": "out",
+                  "id": "e-1",
+                  "to": "n-2",
+                  "toPort": "in"
+                },
+                {
+                  "from": "n-2",
+                  "fromPort": "out",
+                  "id": "e-2",
+                  "label": "approved",
+                  "to": "n-3",
+                  "toPort": "in"
+                }
+              ],
+              "nodes": [
+                {
+                  "id": "n-1",
+                  "label": "New claim",
+                  "type": "intake",
+                  "x": 32,
+                  "y": 48
+                },
+                {
+                  "data": {
+                    "limit": 5000,
+                    "reviewer": "ada"
+                  },
+                  "id": "n-2",
+                  "label": "Adjuster review",
+                  "type": "review",
+                  "x": 240,
+                  "y": 48
+                },
+                {
+                  "id": "n-3",
+                  "label": "Pay the claim",
+                  "type": "payout",
+                  "x": 448,
+                  "y": 48
+                }
+              ]
+            }
+          }
+        },
+        "version": "1.0"
+      }
+    ],
+    "expectText": [
+      "Claim routing",
+      "Intake",
+      "Review",
+      "Payout",
+      "New claim",
+      "Adjuster review",
+      "Pay the claim"
+    ],
+    "name": "FlowCanvas",
+    "surfaceId": "flowcanvas"
+  },
+  {
     "catalogId": "agentspaces-geo",
     "envelopes": [
       {

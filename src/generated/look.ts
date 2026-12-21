@@ -4,7 +4,7 @@ export const LOOK_SCHEMA = {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://badmonkey.ai/agentspaces/a2ui/v1/look-and-feel.schema.json",
   "title": "Look and feel",
-  "description": "The tokens a published application draws with: colours, type, spacing, density, radius, shadow, finish; light and dark modes, each selected for its surface; a texture for the colour-blind and print case. Tokens only: no URL, no markup, no stylesheet.",
+  "description": "The tokens a published application draws with: colours, type, spacing, density, radius, shadow, finish; light and dark modes, each selected for its surface; a texture for the colour-blind and print case. Tokens only: no markup, no stylesheet, and no URL but a brand mark's own address. Version 2 adds the brand (a title, a mark and its header colours) and the breakpoints (the density, type scale and radius below and from 768 px of the page's width).",
   "type": "object",
   "required": [
     "schemaVersion",
@@ -13,7 +13,11 @@ export const LOOK_SCHEMA = {
   ],
   "properties": {
     "schemaVersion": {
-      "const": 1
+      "enum": [
+        1,
+        2
+      ],
+      "description": "1, or 2 for a look that names a brand or breakpoints"
     },
     "id": {
       "type": "string",
@@ -54,6 +58,22 @@ export const LOOK_SCHEMA = {
         }
       }
     },
+    "brand": {
+      "$ref": "#/$defs/brand"
+    },
+    "breakpoints": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "the tokens that change with the page's width: mobile below 768 px, desktop from 768 px; each overrides the mode's density, type scale and radius",
+      "properties": {
+        "mobile": {
+          "$ref": "#/$defs/breakpoint"
+        },
+        "desktop": {
+          "$ref": "#/$defs/breakpoint"
+        }
+      }
+    },
     "version": {
       "type": "integer",
       "minimum": 0
@@ -66,6 +86,98 @@ export const LOOK_SCHEMA = {
     "hex": {
       "type": "string",
       "pattern": "^#[0-9a-fA-F]{6}$"
+    },
+    "brand": {
+      "type": "object",
+      "required": [
+        "title"
+      ],
+      "additionalProperties": false,
+      "description": "the brand a page draws in its header when its design asks: a title (the wordmark), a mark and the header's colours",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "pattern": "^[^<>\\u0000-\\u001f]+$"
+        },
+        "mark": {
+          "type": "object",
+          "required": [
+            "src",
+            "alt"
+          ],
+          "additionalProperties": false,
+          "description": "the logo mark, a sanitized SVG or a PNG of 128 KiB at most, drawn as an image and never inlined",
+          "properties": {
+            "src": {
+              "type": "string",
+              "maxLength": 2048,
+              "pattern": "^(/(?!/)(?!.*\\.\\.)[^\\s\\\\]*|https://[^\\s\\\\]+)$",
+              "description": "a path on the page's own origin, or an https URL; never a data: or javascript: URL"
+            },
+            "alt": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "mediaType": {
+              "enum": [
+                "image/svg+xml",
+                "image/png"
+              ]
+            },
+            "digest": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            "size": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 131072
+            }
+          }
+        },
+        "colors": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "the header's colours; the header ink is drawn on the header only at 4.5:1 or more",
+          "properties": {
+            "header": {
+              "$ref": "#/$defs/hex"
+            },
+            "headerInk": {
+              "$ref": "#/$defs/hex"
+            }
+          }
+        }
+      }
+    },
+    "breakpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "density": {
+          "enum": [
+            "comfortable",
+            "compact"
+          ]
+        },
+        "scale": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "minItems": 5,
+          "maxItems": 5
+        },
+        "radius": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 24
+        }
+      }
     },
     "mode": {
       "type": "object",
@@ -241,4 +353,8 @@ export interface ModeTokens {
   shadow?: 'none' | 'soft' | 'strong';
   finish?: 'flat' | 'gradient';
 }
-export interface LookAndFeel { schemaVersion: 1; id: string; name?: string; tokens: ModeTokens; dark?: ModeTokens; texture?: { fill?: 'diagonal' | 'dots' | 'none' }; validated?: { at?: string; by?: string; ok?: boolean }; version?: number; state?: string }
+/** A look's brand (version 2): its title, its mark (an image address, never a data: or javascript: URL) and its header's colours. */
+export interface LookBrand { title: string; mark?: { src: string; alt: string; mediaType?: 'image/svg+xml' | 'image/png'; digest?: string; size?: number }; colors?: { header?: string; headerInk?: string } }
+/** The tokens one width class overrides (version 2): mobile below 768 px of the page's width, desktop from 768 px. */
+export interface LookBreakpoint { density?: 'comfortable' | 'compact'; scale?: number[]; radius?: number }
+export interface LookAndFeel { schemaVersion: 1 | 2; id: string; name?: string; tokens: ModeTokens; dark?: ModeTokens; texture?: { fill?: 'diagonal' | 'dots' | 'none' }; validated?: { at?: string; by?: string; ok?: boolean }; version?: number; state?: string; brand?: LookBrand; breakpoints?: { mobile?: LookBreakpoint; desktop?: LookBreakpoint } }

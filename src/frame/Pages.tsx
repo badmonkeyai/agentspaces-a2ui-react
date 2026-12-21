@@ -27,6 +27,9 @@
 //
 // The conversation, workspace and split layouts draw from a chunk of their own (./layout-views), loaded the first time a
 // page draws one of them, or ahead by a page that calls loadLayouts; until it arrives the page shows a loading status.
+//
+// A portal layout ({ kind: portal, pages, hero, footer, maxWidth, brand, kicker }, ./PortalLayout) takes the page whole:
+// a centred, mobile-first page for visitors with its own navigation, which a bottom bar replaces on a narrow page.
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Icon } from './icons';
 import { GeoPages, type GeoLayout } from './geo';
@@ -35,6 +38,7 @@ import type { GridLayoutSpec } from './GridLayout';
 import type { MasterDetailSpec } from './MasterDetailLayout';
 import { currentPage, fromHash } from './page-parts';
 import { lazyModule } from '../renderer/lazy';
+import { PortalLayout, isPortal, type PortalLayoutSpec } from './PortalLayout';
 
 export { currentPage, bannerOf, BANNER_MAX, WORKSPACE_WIDTHS, WORKSPACE_NARROW, workspaceWidth } from './page-parts';
 
@@ -63,7 +67,7 @@ export interface WorkspaceLayout {
   kicker?: string;
   banner?: string;
 }
-export type Layout = SplitLayout | ConversationLayout | GeoLayout | WorkspaceLayout | GridLayoutSpec | MasterDetailSpec;
+export type Layout = SplitLayout | ConversationLayout | GeoLayout | WorkspaceLayout | GridLayoutSpec | MasterDetailSpec | PortalLayoutSpec;
 
 export interface PagesProps {
   /** The surfaces in the Publish's order. */
@@ -104,6 +108,7 @@ function LazyLayout(p: { kind: 'conversation' | 'workspace' | 'split'; surfaces:
 }
 
 export function Pages({ surfaces, render, navigation, layout, persist, title, lede, shell, pageLayouts }: PagesProps) {
+  if (isPortal(layout)) return <PortalLayout surfaces={surfaces} render={render} layout={layout} title={title} lede={lede} />;
   const ownLayouts = pageLayouts && typeof pageLayouts === 'object' ? Object.fromEntries(Object.entries(pageLayouts).filter(([, l]) => isPageLayout(l))) : {};
   if ((shell && typeof shell === 'object') || Object.keys(ownLayouts).length || isPageLayout(layout)) {
     // a shell whose own nav is absent takes the navigation the options carry (a v2 host's tabs or rail)

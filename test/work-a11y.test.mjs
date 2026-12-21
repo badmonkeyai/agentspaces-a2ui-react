@@ -23,9 +23,9 @@ async function draw(id, components, data, catalogId = WORK) {
 const cellName = c => ((c && c.querySelector('.as-cal-name')) || {}).textContent || '';
 const byText = (root, sel, text) => [...root.querySelectorAll(sel)].find(b => b.textContent.trim() === text);
 
-test('the work entry registers its four components on agentspaces-work, which draws agentspaces-viz beside them', () => {
+test('the work entry registers its five components on agentspaces-work, which draws agentspaces-viz beside them', () => {
   assert.equal(work.WORK_ID, WORK);
-  for (const n of ['Stepper', 'Board', 'Calendar', 'RichEditor']) assert.ok(ui.declares(WORK, n), n);
+  for (const n of ['Stepper', 'Board', 'Calendar', 'RichEditor', 'FlowCanvas']) assert.ok(ui.declares(WORK, n), n);
   assert.ok(ui.declares(WORK, 'DataTable'), 'a work surface draws the viz components too');
   assert.ok(ui.runsInRenderer(WORK, 'toggleFilter'), 'and runs the client functions');
   assert.equal(ui.declares('agentspaces-viz', 'Board'), false, 'a viz surface names the work catalog per component (@catalogId)');
@@ -208,8 +208,9 @@ test('RichEditor: a toolbar of labelled buttons with one tab stop, a preview, co
   const bar = container.querySelector('[role="toolbar"]');
   assert.ok(bar, 'the editor body loaded');
   const buttons = [...bar.querySelectorAll('button')];
-  assert.deepEqual(buttons.map(b => b.querySelector('.as-visually-hidden').textContent), ['Heading', 'Bold', 'Italic', 'Code', 'Bulleted list', 'Numbered list', 'Checklist', 'Link', 'Quote']);
-  assert.deepEqual(buttons.map(b => b.tabIndex), [0, -1, -1, -1, -1, -1, -1, -1, -1]);
+  assert.deepEqual(buttons.map(b => b.querySelector('.as-visually-hidden').textContent), ['Heading', 'Bold', 'Italic', 'Code', 'Bulleted list', 'Numbered list', 'Checklist', 'Link', 'Quote',
+    'Table', 'Add row', 'Add column', 'Remove row', 'Remove column']);
+  assert.deepEqual(buttons.map(b => b.tabIndex), [0, ...Array(13).fill(-1)]);
   buttons[0].focus();
   await key(buttons[0], 'ArrowRight');
   assert.equal(document.activeElement, buttons[1]);

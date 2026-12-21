@@ -12,7 +12,9 @@
 // stale, so the check sees the pager and the source status lines a feed's <rows>Page and <rows>Status draw. Its first
 // column opens a case (activateAction), the case list and the chart offer their Export menus, and the analytics grid holds
 // a filter bar, so the checks open the menus and measure a row's open link and the filter chips. ?overlay=drawer|modal opens the help surface over the page as the openOverlay
-// client function does, so the accessibility check sees an overlay.
+// client function does, so the accessibility check sees an overlay. ?brand=1 gives the look a brand (a mark, a title and
+// its header colours) and breakpoints, and asks the shell's navigation to draw it; ?portal=1 draws the page as a portal
+// (the intake, the case list and the chart as its pages, the notes as its hero, the help as its footer) with the brand.
 import { StrictMode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { GOLDENS } from '../generated/goldens';
@@ -24,9 +26,17 @@ import { LookAndFeelProvider } from '../look/provider';
 import { CLIENT_FUNCTIONS } from '../renderer/functions';
 import { DEFAULT_LOOK } from '../look/css';
 import { builtInLook } from '../look/themes';
+import type { LookAndFeel } from '../generated/look';
 
 const q = new URLSearchParams(location.search);
-const LOOK = builtInLook(q.get('look')) ?? DEFAULT_LOOK;
+const portal = q.get('portal') === '1';
+const branded = portal || q.get('brand') === '1';
+/** The brand (look-and-feel version 2) the checks see: a mark drawn as an image, a title, and the header's colours. */
+const BRANDED = (look: LookAndFeel): LookAndFeel => ({ ...look, schemaVersion: 2,
+  brand: { title: 'Harbour Claims', mark: { src: '/gallery-mark.svg', alt: 'Harbour Claims mark', mediaType: 'image/svg+xml' }, colors: { header: '#0B3D5C', headerInk: '#FFFFFF' } },
+  breakpoints: { mobile: { density: 'compact', scale: [12, 13, 15, 18, 24], radius: 8 }, desktop: { density: 'comfortable', radius: 4 } } });
+const BASE = builtInLook(q.get('look')) ?? DEFAULT_LOOK;
+const LOOK = branded ? BRANDED(BASE) : BASE;
 const mode = q.get('mode') === 'dark' ? 'dark' : 'light';
 const kinds = ['tabs', 'rail', 'topbar', 'bottom-bar'] as const;
 const kind = (kinds as readonly string[]).includes(q.get('nav') ?? '') ? q.get('nav') as ShellNav['kind'] : 'rail';
@@ -95,15 +105,19 @@ function Page() {
     <LookAndFeelProvider look={LOOK} mode={mode}>
       <main className="as-layouts-page" data-mode={mode}>
         {/* the page's host names it: the shell draws no title of its own in this release */}
-        <h1 className="as-layouts-title">The composable shell</h1>
-        <Pages surfaces={Object.keys(SURFACES)} render={render}
-          shell={{ nav: { kind, pages: [{ page: 'intake', title: 'Intake', icon: 'list' }, { page: 'cases', title: 'Cases', icon: 'window' }, { page: 'analytics', title: 'Analytics', icon: 'chart' }] },
+        <h1 className="as-layouts-title">{portal ? 'The portal' : 'The composable shell'}</h1>
+        {portal ? (
+          <Pages surfaces={Object.keys(SURFACES)} render={render} title="Report a claim"
+            layout={{ kind: 'portal', brand: true, maxWidth: 880, hero: 'notes', footer: 'help', kicker: 'Open every day',
+              pages: [{ page: 'intake', label: 'Report', icon: 'list' }, { page: 'caseList', label: 'Your claims', icon: 'window' }, { page: 'byPeril', label: 'By peril', icon: 'chart' }] }} />
+        ) : <Pages surfaces={Object.keys(SURFACES)} render={render}
+          shell={{ nav: { kind, brand: branded, pages: [{ page: 'intake', title: 'Intake', icon: 'list' }, { page: 'cases', title: 'Cases', icon: 'window' }, { page: 'analytics', title: 'Analytics', icon: 'chart' }] },
             urlState: { keys: ['selectedId'] } }}
           layout={appGrid ? ANALYTICS : undefined}
           pageLayouts={{
             cases: { kind: 'master-detail', master: 'caseList', detail: 'caseDossier', mode: mdMode, masterLabel: 'Case list', detailLabel: 'Case', emptyDetail: 'Select a case to see it here.' },
             ...(appGrid ? {} : { analytics: ANALYTICS }),
-          }} />
+          }} />}
         <OpenOverlay />
       </main>
     </LookAndFeelProvider>

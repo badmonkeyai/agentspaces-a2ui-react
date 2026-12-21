@@ -16,7 +16,10 @@
 // other views follow it). Below 640 px of its own width a calendar with no view set opens as the agenda. Rows the page
 // filters do not admit (filterBy) are left out. With rangePath, the calendar writes the range it shows there, {start,
 // end} (visibleRange), as it opens and as a person moves it, so a binding that reads that page value reads the visible
-// month, not the oldest rows. How the rows' source stands (<rows>Status) shows under the tools.
+// month, not the oldest rows. How the rows' source stands (<rows>Status) shows under the tools. With resourceField, a
+// resource view (RMX-K-11, a chunk of its own) draws a row per resource and a column per day of the week: Enter on a cell
+// runs slotAction with {start, end, resource}, and a move by drag onto a cell or by the Move control (a date and a
+// resource) runs moveAction with {id, start, end, rev, resource}.
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
 import { define, fmt, useRows } from '../../renderer/implementation';
 import type { CalendarProps } from '../../generated/props';
@@ -24,11 +27,13 @@ import { useLook } from '../../look/provider';
 import { useFilteredRows, useFilters } from '../../viz/crossfilter';
 import { useWidth } from '../../frame/size';
 import { SourceNote } from '../../viz/status';
+import { resourcesOf, UNASSIGNED } from '../../work/resources';
 
 type Row = Record<string, unknown>;
-type View = 'month' | 'week' | 'day' | 'agenda';
+type View = 'month' | 'week' | 'day' | 'agenda' | 'resource';
 const SlotGrid = lazy(() => import('../../work/calendar-slots'));
-const VIEWS: View[] = ['month', 'week', 'day', 'agenda'];
+const ResourceGrid = lazy(() => import('../../work/calendar-resources'));
+const ALL_VIEWS: View[] = ['month', 'week', 'day', 'agenda', 'resource'];
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** A day as YYYY-MM-DD in the viewer's zone. */
@@ -59,8 +64,9 @@ function monthWeeks(cursor: Date): Date[][] {
 export function visibleRange(view: View, cursor: Date): { start: string; end: string } {
   const day = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate());
   const weeks = view === 'month' ? monthWeeks(cursor) : undefined;
-  const first = weeks ? weeks[0][0] : view === 'week' ? startOfWeek(day) : day;
-  const last = weeks ? weeks[weeks.length - 1][6] : addDays(first, view === 'week' ? 6 : view === 'day' ? 0 : AGENDA_DAYS);
+  const week = view === 'week' || view === 'resource';
+  const first = weeks ? weeks[0][0] : week ? startOfWeek(day) : day;
+  const last = weeks ? weeks[weeks.length - 1][6] : addDays(first, week ? 6 : view === 'day' ? 0 : AGENDA_DAYS);
   return { start: first.toISOString(), end: new Date(addDays(last, 1).getTime() - 1).toISOString() };
 }
 
@@ -87,16 +93,22 @@ export const Calendar = define<CalendarProps>('Calendar', ({ props, ctx }) => {
   const rows = useFilteredRows(all, props.filterBy);
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   const width = useWidth(host);
+  // the resource view is one of the views only when the rows name their resource
+  const resourceField = typeof props.resourceField === 'string' && props.resourceField ? props.resourceField : '';
+  const VIEWS = resourceField ? ALL_VIEWS : ALL_VIEWS.filter(v => v !== 'resource');
   const set = VIEWS.includes(props.view as View) ? props.view as View : undefined;
   const [view, setView] = useState<View | undefined>(set);
   const shownView: View = view ?? (width > 0 && width < 640 ? 'agenda' : 'month');
   const [cursor, setCursor] = useState(() => instantOf(props.date) ?? new Date());
   // the focused row of a week or a day grid: 'all' (the all-day row) or an hour
   const [slot, setSlot] = useState<number | 'all'>('all');
+  // the focused row of the resource view
+  const [res, setRes] = useState(0);
   // a count the slot grid follows: when it moves, the grid puts the focus on its focused slot ("+N more" opened a day)
   const [focusNow, setFocusNow] = useState(0);
   const [picked, setPicked] = useState<string>('');
   const [moveTo, setMoveTo] = useState('');
+  const [moveRes, setMoveRes] = useState<string | undefined>(undefined);
   const [said, setSaid] = useState('');
   // rangePath: the range shown, written as a page value whenever it changes, so the binding that reads it follows
   const range = visibleRange(shownView, cursor);
@@ -131,20 +143,25 @@ export const Calendar = define<CalendarProps>('Calendar', ({ props, ctx }) => {
     else if (e.key === 'PageUp' || e.key === 'PageDown') { e.preventDefault(); focusDay(new Date(d.getFullYear(), d.getMonth() + (e.key === 'PageDown' ? 1 : -1), d.getDate())); }
     else if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget && props.slotAction) { e.preventDefault(); void ctx.act(props.slotAction, { start: dayKey(d), end: dayKey(addDays(d, 1)) }); }
   };
-  const move = (r: Row, day: string) => {
+  const resourceOf = (r: Row) => { const v = resourceField ? r?.[resourceField] : undefined; return v === undefined || v === null ? '' : String(v); };
+  const resources = useMemo(() => (resourceField ? resourcesOf(rows, resourceField, props.resources) : []), [rows, resourceField, props.resources]);
+  const resourceLabel = (v: string) => resources.find(x => x.value === v)?.label ?? (v || UNASSIGNED);
+  // a move to another day, and in the resource view (or with a resource chosen) to another resource as well
+  const move = (r: Row, day: string, resource?: string) => {
     if (!props.moveAction || !day) return;
     const to = movedTo(r[props.startField], props.endField ? r[props.endField] : undefined, day);
-    setSaid(`Moving ${fmt(r[props.titleField])} to ${instantOf(day)?.toLocaleDateString()}.`);
-    void ctx.act(props.moveAction, { id: idOf(r), ...to, rev: r[props.revField || '_rev'] ?? null });
+    const toRes = resourceField && resource !== undefined ? { resource } : {};
+    setSaid(`Moving ${fmt(r[props.titleField])} to ${instantOf(day)?.toLocaleDateString()}${resourceField && resource !== undefined ? ', ' + resourceLabel(resource) : ''}.`);
+    void ctx.act(props.moveAction, { id: idOf(r), ...to, rev: r[props.revField || '_rev'] ?? null, ...toRes });
   };
   const drag = useRef<Row | null>(null);
   // the dragged event's id travels in the drag data too (Firefox starts no drag without it), and a drop reads it when
   // the drag began elsewhere
-  const onDrop = (e: DragEvent, day: string) => {
+  const onDrop = (e: DragEvent, day: string, resource?: string) => {
     e.preventDefault();
     const id = drag.current ? idOf(drag.current) : e.dataTransfer?.getData('text/plain') ?? '';
     const r = drag.current ?? rows.find(x => idOf(x) === id);
-    if (r) move(r, day);
+    if (r) move(r, day, resource);
     drag.current = null;
   };
   const event = (r: Row) => {
@@ -152,14 +169,14 @@ export const Calendar = define<CalendarProps>('Calendar', ({ props, ctx }) => {
     return (
       <button key={id + ':' + dayKey(instantOf(r[props.startField]) ?? new Date(0))} type="button" className={'as-cal-event' + (id === picked ? ' picked' : '')} draggable={!!props.moveAction}
         onDragStart={e => { drag.current = r; if (e.dataTransfer) { e.dataTransfer.setData('text/plain', id); e.dataTransfer.effectAllowed = 'move'; } }} onDragEnd={() => { drag.current = null; }} aria-pressed={id === picked}
-        onClick={() => { setPicked(id); setMoveTo(''); if (props.eventAction) void ctx.act(props.eventAction, r); }}>
+        onClick={() => { setPicked(id); setMoveTo(''); setMoveRes(undefined); if (props.eventAction) void ctx.act(props.eventAction, r); }}>
         <span className="as-cal-swatch" aria-hidden="true" style={{ background: hue(r) }} /><span className="as-cal-time">{timeOf(r)}</span> {fmt(r[props.titleField])}
         {props.categoryField && r[props.categoryField] ? <span className="as-visually-hidden">, {fmt(r[props.categoryField])}</span> : null}
       </button>
     );
   };
   const monthName = cursor.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
-  const shift = (n: number) => setCursor(c => (shownView === 'month' ? new Date(c.getFullYear(), c.getMonth() + n, 1) : addDays(c, n * (shownView === 'week' ? 7 : shownView === 'day' ? 1 : 30))));
+  const shift = (n: number) => setCursor(c => (shownView === 'month' ? new Date(c.getFullYear(), c.getMonth() + n, 1) : addDays(c, n * (shownView === 'week' || shownView === 'resource' ? 7 : shownView === 'day' ? 1 : 30))));
   const weekdays = Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(new Date(2026, 0, 5)), i).toLocaleDateString(undefined, { weekday: 'short' }));
   const today = dayKey(new Date());
   const longDay = (d: Date) => d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
@@ -194,7 +211,7 @@ export const Calendar = define<CalendarProps>('Calendar', ({ props, ctx }) => {
       <div className="as-cal-list as-cal-agenda">
         {days.map(d => { const k = dayKey(d); const list = byDay.get(k) ?? [];
           return (
-            <section key={k} className={'as-cal-col' + (k === today ? ' today' : '')} aria-label={longDay(d)} onDragOver={e => e.preventDefault()} onDrop={e => onDrop(e, k)}>
+            <section key={k} className={'as-cal-col' + (k === today ? ' today' : '')} aria-label={longDay(d) + (props.title ? `, ${props.title}` : '')} onDragOver={e => e.preventDefault()} onDrop={e => onDrop(e, k)}>
               <h4 className="as-cal-col-head">{d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}</h4>
               {list.map(event)}
               {props.slotAction ? <button type="button" className="bma-btn as-cal-add" onClick={() => void ctx.act(props.slotAction, { start: k, end: dayKey(addDays(d, 1)) })}>Add on {d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</button> : null}
@@ -203,6 +220,16 @@ export const Calendar = define<CalendarProps>('Calendar', ({ props, ctx }) => {
         })}
         {!days.length ? <p className="bma-muted">No event from {cursor.toLocaleDateString()} on.</p> : null}
       </div>
+    );
+  } else if (shownView === 'resource') {
+    // the resource view: a row per resource, a column per day of the week, a chunk of its own loaded when first opened
+    const days = Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(cursor), i));
+    body = (
+      <Suspense fallback={<p className="bma-muted" aria-busy="true">Loading the resources…</p>}>
+        <ResourceGrid days={days} cursor={cursor} resources={resources} focusRes={res} focusNow={focusNow} byDay={byDay} resourceField={resourceField} today={today}
+          event={event} longDay={longDay} onDrop={onDrop} time={TIME} onCell={(d, i) => { setCursor(d); setRes(i); }}
+          onAdd={props.slotAction ? range => void ctx.act(props.slotAction, range) : undefined} />
+      </Suspense>
     );
   } else {
     // the week or the day: a grid of hour slots under an all-day row, a chunk of its own loaded when a person first opens one
@@ -232,7 +259,14 @@ export const Calendar = define<CalendarProps>('Calendar', ({ props, ctx }) => {
         <div className="as-cal-move" role="group" aria-label="Move the selected event">
           <span>{fmt(pickedRow[props.titleField])}</span>
           <label>Move to <input type="date" value={moveTo} onChange={e => setMoveTo(e.target.value)} /></label>
-          <button type="button" className="bma-btn" disabled={!moveTo} onClick={() => move(pickedRow, moveTo)}>Move</button>
+          {resourceField ? (
+            <label>Resource <select value={moveRes ?? resourceOf(pickedRow)} onChange={e => setMoveRes(e.target.value)}>
+              {(resources.some(x => x.value === resourceOf(pickedRow)) ? resources : [...resources, { value: resourceOf(pickedRow), label: resourceLabel(resourceOf(pickedRow)) }])
+                .map(x => <option key={x.value || '\u0000'} value={x.value}>{x.label}</option>)}
+            </select></label>
+          ) : null}
+          <button type="button" className="bma-btn" disabled={!moveTo && (moveRes === undefined || moveRes === resourceOf(pickedRow))}
+            onClick={() => move(pickedRow, moveTo || dayKey(instantOf(pickedRow[props.startField]) ?? cursor), resourceField ? (moveRes ?? resourceOf(pickedRow)) : undefined)}>Move</button>
         </div>
       ) : null}
       {body}

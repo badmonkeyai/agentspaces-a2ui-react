@@ -11,9 +11,10 @@
 // Every built-in look (A2UI Remix themes, 2026-12-15: the default, light, metal, clean) is checked in each mode it has,
 // the gallery at 1440 and 375 px and the layouts below; AXE_LOOKS=bad-monkey,metal narrows the run to some looks.
 // axe skips what is hidden, so the states a person opens are opened and checked too, failing when one did not open: at
-// 1440 px the gallery with a board's move menu open, every form and stepper in its error state, and every calendar in
-// its week, day and agenda views; on the layouts page, the case list's and the chart's Export menus, an overlay drawer
-// and an overlay modal.
+// 1440 px the gallery with a board's move menu open, every form and stepper in its error state, every FlowCanvas with a
+// node selected (its inspector open), every editor's table with the caret in it (its table tools ready), and every
+// calendar in its week, day and agenda views (the resource view draws as its own golden); on the layouts page, the case list's and the chart's Export menus, an overlay drawer
+// and an overlay modal; the shell drawing a look's brand, and the portal (look-and-feel version 2) at 375 and 1280 px.
 //   node tools/gallery-axe.mjs
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -23,7 +24,7 @@ import { chromeOrExit } from './chrome.mjs';
 
 const CHROME = chromeOrExit('gallery-axe');   // without Chrome: NOT CHECKED, or a failure where the run requires it (tools/chrome.mjs)
 const AXE = readFileSync(new URL('../node_modules/axe-core/axe.min.js', import.meta.url), 'utf8');
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml' };
 const server = createServer((req, res) => {
   const path = join('dist', decodeURIComponent((req.url || '/').split('?')[0]).replace(/^\/+/, '') || 'gallery.html');
   if (!existsSync(path)) { res.writeHead(404); res.end(); return; }
@@ -56,14 +57,20 @@ const named = (look, mode) => (look === 'bad-monkey' ? mode : `${look} ${mode}`)
 // submit or a Next with the required fields empty), and any export menu (the layouts page's case list and chart have one)
 const STATES = `(() => {
   const by = (root, sel, text) => [...root.querySelectorAll(sel)].find(b => b.textContent.trim() === text);
-  const out = { exportMenus: 0, boardMenus: 0, forms: 0, steppers: 0 };
+  const out = { exportMenus: 0, boardMenus: 0, forms: 0, steppers: 0, flowNodes: 0, editorTables: 0 };
   for (const b of document.querySelectorAll('.as-export > button[aria-expanded="false"]')) { b.click(); out.exportMenus++; }
   for (const board of document.querySelectorAll('[data-component="Board"]')) { const m = by(board, 'button', 'Move to lane…'); if (m && !m.disabled) { m.click(); out.boardMenus++; } }
   for (const f of document.querySelectorAll('form.as-form')) { const s = f.querySelector('button[type="submit"]'); if (s) { s.click(); out.forms++; } }
   for (const st of document.querySelectorAll('.as-stepper')) { const n = by(st, 'button', 'Next'); if (n) { n.click(); out.steppers++; } }
+  // RMX-K-06: a FlowCanvas with its first node selected, so its inspector (fields, connect, connections) is checked
+  for (const f of document.querySelectorAll('[data-component="FlowCanvas"]')) { const n = f.querySelector('.as-flow-node-body'); if (n) { n.click(); out.flowNodes++; } }
+  // RMX-K-12: an editor whose text holds a table, with the caret in it, so its table tools are ready
+  for (const t of document.querySelectorAll('[data-component="RichEditor"] textarea')) { const at = t.value.indexOf('|'); if (at >= 0) { t.focus(); t.setSelectionRange(at + 2, at + 2); t.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowRight', bubbles: true })); out.editorTables++; } }
   return out; })()`;
 const SHOWN = `({ boardMenus: document.querySelectorAll('[data-component="Board"] [role="menu"]').length,
-  formErrors: document.querySelectorAll('form.as-form [aria-invalid="true"]').length, stepperErrors: document.querySelectorAll('.as-stepper [aria-invalid="true"]').length })`;
+  formErrors: document.querySelectorAll('form.as-form [aria-invalid="true"]').length, stepperErrors: document.querySelectorAll('.as-stepper [aria-invalid="true"]').length,
+  flowInspectors: document.querySelectorAll('[data-component="FlowCanvas"] .as-flow-inspector-head').length,
+  editorTableTools: document.querySelectorAll('[data-component="RichEditor"] .as-richeditor-table-tool:not([aria-disabled])').length })`;
 try {
   for (const { look, mode: m } of RUNS) for (const width of [1440, 375]) {
     const mode = m;
@@ -116,7 +123,11 @@ try {
   const LAYOUTS = [['rail', 'cases', 1440], ['rail', 'analytics', 375], ['bottom-bar', 'cases', 375], ['topbar', 'intake', 1440], ['tabs', 'analytics', 1440], ['topbar', 'cases', 375],
     ['tabs', 'analytics', 1440, 'app=grid'], ['rail', 'intake', 375, 'app=grid'],
     // the shell's overlays (the openOverlay client function): a drawer on the desktop, a modal on the phone
-    ['rail', 'analytics', 1440, 'overlay=drawer'], ['topbar', 'intake', 375, 'overlay=modal']];
+    ['rail', 'analytics', 1440, 'overlay=drawer'], ['topbar', 'intake', 375, 'overlay=modal'],
+    // look-and-feel version 2: a shell's nav drawing the look's brand (its mark, title and header colours) with the look's
+    // breakpoints, and the portal (its hero, pages, footer and brand) at a phone's width (a bottom bar) and a desktop's
+    ['topbar', 'intake', 1440, 'brand=1'], ['rail', 'intake', 375, 'brand=1'], ['tabs', 'intake', 1280, 'brand=1'],
+    ['portal', 'intake', 375, 'portal=1'], ['portal', 'intake', 1280, 'portal=1'], ['portal', 'caseList', 375, 'portal=1']];
   for (const { look, mode } of RUNS) {
     for (const [nav, page, width, extra] of LAYOUTS) {
       await send('Emulation.setDeviceMetricsOverride', { width, height: width < 600 ? 812 : 900, deviceScaleFactor: 1, mobile: width < 600 });
@@ -129,6 +140,12 @@ try {
         // Phase B part 3: the case list is a server page whose source is offline, so its pager and its status line are checked
         if (!(await evaluate(`Boolean(document.querySelector('.as-server-pager') && document.querySelector('[data-component="DataTable"] .as-source-status'))`))) errors.push(`layouts ${nav} cases: the server pager or the source status did not show`);
       }
+      if (extra === 'portal=1') {
+        const drawn = await evaluate(`(() => { const p = document.querySelector('.as-portal'); const m = document.querySelector('.as-portal-head img.as-brand-mark');
+          return p ? { nav: p.dataset.nav, hero: !!p.querySelector('.as-portal-hero .bma-surface'), foot: !!p.querySelector('.as-portal-foot .bma-surface'), mark: !!(m && m.complete && m.naturalWidth) } : null; })()`);
+        if (!drawn || !drawn.hero || !drawn.foot || !drawn.mark || drawn.nav !== (width < 768 ? 'bottom' : 'top')) errors.push(`layouts portal ${page} ${width}: the portal did not draw whole: ${JSON.stringify(drawn)}`);
+      }
+      if (extra === 'brand=1' && !(await evaluate(`Boolean(document.querySelector('.as-brand-bar'))`))) errors.push(`layouts ${nav} ${page}: the brand bar did not show`);
       if (extra === 'app=grid' && !(await evaluate(`Boolean(document.querySelector('[data-app-layout]:not([hidden]) .as-grid'))`))) errors.push(`layouts ${nav} ${page}: the app grid did not show`);
       // the Export menus (the case list's, the chart's): opened, and the run fails when none showed
       if (page === 'cases' || page === 'analytics') {

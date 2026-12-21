@@ -46,6 +46,8 @@ copyFileSync('src/a2ui-react.css', 'dist/a2ui-react.css');
 copyFileSync('gallery.html', 'dist/gallery.html');
 // the composable shell over golden surfaces, for the accessibility and narrow-screen checks (dist/layouts.html)
 copyFileSync('layouts.html', 'dist/layouts.html');
+// the layouts page's brand mark (?brand=1, ?portal=1): an SVG drawn as an image, as a look's mark always is
+copyFileSync('gallery-mark.svg', 'dist/gallery-mark.svg');
 const gz = f => gzipSync(readFileSync('dist/' + f)).length;
 // an entry's chunks, read from its build's metafile (dist/chunks also holds the gallery's chunks, some of the same names):
 // the chunks it imports when it loads, counted with it as its load (each file gzipped alone, as a browser fetches them),

@@ -4,8 +4,9 @@ import { Stepper as work_Stepper } from '../components/work/Stepper';
 import { Board as work_Board } from '../components/work/Board';
 import { Calendar as work_Calendar } from '../components/work/Calendar';
 import { RichEditor as work_RichEditor } from '../components/work/RichEditor';
+import { FlowCanvas as work_FlowCanvas } from '../components/work/FlowCanvas';
 
 /** The implementations of the catalogs a bundle entry of their own draws, by catalog id then name. */
 export const ENTRY_IMPLEMENTATIONS: Record<string, Record<string, Implementation>> = {
-  "agentspaces-work": { Stepper: work_Stepper, Board: work_Board, Calendar: work_Calendar, RichEditor: work_RichEditor },
+  "agentspaces-work": { Stepper: work_Stepper, Board: work_Board, Calendar: work_Calendar, RichEditor: work_RichEditor, FlowCanvas: work_FlowCanvas },
 };

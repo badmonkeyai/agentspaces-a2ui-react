@@ -5,7 +5,7 @@ export const OPEN_CATALOGS = {
   "agentspaces-widgets": ["ChatInput","FileShare","ApprovalCard","TimelineStrip","Chat","FileTree","FilePreview","ConversationList"],
   "agentspaces-geo": ["GeoMap","FeatureCard","FeatureSearch","Watchbox","LayerMenu"],
   "agentspaces-blocks": ["CodeBlock","Diagram","DependencyGraph","ChartBlock","TableBlock"],
-  "agentspaces-work": ["Stepper","Board","Calendar","RichEditor"],
+  "agentspaces-work": ["Stepper","Board","Calendar","RichEditor","FlowCanvas"],
 } as const;
 export type OpenCatalogId = keyof typeof OPEN_CATALOGS;
 /** The open components a host draws until this package does (registerComponents). */

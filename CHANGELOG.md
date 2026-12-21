@@ -4,6 +4,19 @@ What changed in the open React renderer, newest first.
 
 ## Unreleased: 0.8.0
 
+- **The portal layout, a look's brand and its breakpoints** (2026-12-21, look-and-feel version 2). Additive: a page without them draws as before.
+  - `Pages` draws `layout: { kind: 'portal', pages, hero, footer, maxWidth, brand, kicker }`: a centred column (480 to 1440 px, 960 by default), a hero, pages behind a one-stop navigation (arrow keys, Home, End; the page in `#page=`), and a footer. Below 768 px of its own width the navigation is a bottom bar (a container query) with the safe-area insets and 44 px targets. It claims the page's bar, so the page's tools ride in its header. Its drawing and its styles are the `portal-view` chunk (`loadPortal`), so the package stylesheet carries none of it.
+  - `Brand`, `brandOf` and `safeMarkSrc`: a look's `brand` (a title, a mark, header colours). The mark draws only as an `<img>` from a same-origin path or an https URL; `javascript:`, `data:`, `http:`, protocol-relative and parent-path addresses are dropped, in any case or spacing. Header colours are used only at 4.5:1. A shell's `nav.brand` draws it before the navigation (not in a bottom bar).
+  - `LookAndFeelProvider` applies a look's `breakpoints` (density, type scale, radius) by its own width: mobile below 768 px, desktop from 768 px (`breakpointTokens`, `widthClass`).
+  - New tests `brand` and `portal` (with axe-core at 375 and 1280 px in the test DOM); `responsive-mobile` measures the portal in Chrome; `npm run axe` checks the branded shell and the portal in every look.
+  - The README's "What it is" is back to five lines.
+
+- **Work catalog release 2: `FlowCanvas`, the calendar's resource view, tables in the editor** (2026-12-21, RMX-K-06, K-11, K-12). Additive.
+  - `FlowCanvas`: typed node palettes, ports and edges, snapping, an inspector, zoom and pan, keyboard nudging, `{nodes, edges}` at its value and `changeAction`. Plain React and SVG in the `work-flow` chunk; no new dependency.
+  - `Calendar`: `view: resource` with `resourceField` and `resources`, in the `work-calendar-resources` chunk. `slotAction` and `moveAction` carry `resource` there, and the Move control picks a resource.
+  - `RichEditor`: Table, Add row, Add column, Remove row and Remove column in the toolbar; the counts read a table's cells.
+  - New tests `work-flow`, `work-release2` and `work-axe` (axe-core over each in the test DOM); `npm run axe` opens a canvas's inspector and an editor's table tools.
+
 - **Show related alerts on the details card; Center** (2026-12-17, owner). A GeoMap's new `related` (`kind`, `label`, `near`; catalog and validator in agentspaces-a2ui-geo) adds a toggle to its details card, "Show related <label> (n)". It opens a list of the features of that kind that bear on the shown feature, and the same button closes it:
   - those sharing its pick key, by their layer's key or with the key as a whole word in their label or texts;
   - those inside its area, or within `near` meters of its points or line;

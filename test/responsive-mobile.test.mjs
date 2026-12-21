@@ -18,7 +18,7 @@ import { chromeSkip } from '../tools/chrome.mjs';
 const { chrome: CHROME, skip, required: chromeMissing } = chromeSkip('responsive-mobile');
 if (chromeMissing) test('Chrome is here, since this run requires it (REQUIRE_CHROME or CI)', () => assert.fail('no Chrome at ' + CHROME + '; set CHROME=<path to Chrome>'));
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.mjs': 'text/javascript' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.mjs': 'text/javascript' };
 
 async function browser() {
   const server = createServer((req, res) => {
@@ -48,7 +48,7 @@ async function browser() {
   const open = async (query, width, height) => {
     await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 600 });
     await send('Page.navigate', { url: `http://127.0.0.1:${port}/layouts.html?${query}` });
-    for (let i = 0; i < 60; i++) { if (await ev(`!!document.querySelector('.as-shell') && document.querySelectorAll('.bma-surface').length >= 3`)) break; await new Promise(r => setTimeout(r, 150)); }
+    for (let i = 0; i < 60; i++) { if (await ev(`!!document.querySelector('.as-shell, .as-portal') && document.querySelectorAll('.bma-surface').length >= 3`)) break; await new Promise(r => setTimeout(r, 150)); }
     await new Promise(r => setTimeout(r, 400));
   };
   const close = async () => { ws.close(); server.close(); await new Promise(r => { chrome.once('exit', r); chrome.kill(); }); rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); };
@@ -115,4 +115,39 @@ test('the shell fits a 375 px phone and a 1440 px desktop with every navigation 
   // a measurement, not a deadline: the time to open and measure one page (goal 1.5 s; typical 0.6 to 1.2 s here)
   seen.sort((x, y) => x - y);
   console.log(`responsive-mobile: ${seen.length} pages, median ${Math.round(seen[Math.floor(seen.length / 2)])} ms, slowest ${Math.round(seen[seen.length - 1])} ms`);
+});
+
+/** The portal's measures: sideways overflow, its navigation's box and targets, its column, its brand's mark. */
+const PORTAL = `(() => {
+  const r = el => { const b = el.getBoundingClientRect(); return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) }; };
+  const nav = document.querySelector('.as-portal-nav');
+  const mark = document.querySelector('.as-portal-head img.as-brand-mark');
+  return { innerWidth, innerHeight, scrollWidth: document.documentElement.scrollWidth, bodyScroll: document.body.scrollWidth, nav: r(nav), head: r(document.querySelector('.as-portal-head')),
+    col: r(document.querySelector('.as-portal-col')), targets: [...document.querySelectorAll('.as-portal-link')].map(r), state: document.querySelector('.as-portal').dataset.nav,
+    mark: mark ? { loaded: mark.complete && mark.naturalWidth > 0, h: Math.round(mark.getBoundingClientRect().height) } : null };
+})()`;
+
+test('the portal fits a 375 px phone with its navigation a bottom bar, and a 1280 px desktop with its column centred', { skip, timeout: 120_000 }, async () => {
+  const b = await browser();
+  try {
+    for (const [width, height] of [[375, 812], [1280, 900]]) {
+      await b.open('portal=1#page=intake', width, height);
+      const m = await b.ev(PORTAL);
+      const at = `portal, ${width}px`;
+      assert.ok(m.scrollWidth <= m.innerWidth && m.bodyScroll <= m.innerWidth, `${at}: nothing scrolls sideways (${m.scrollWidth} > ${m.innerWidth})`);
+      for (const t of m.targets) assert.ok(t.w >= 44 && t.h >= 44, `${at}: a target of ${t.w}x${t.h} px is under 44x44`);
+      assert.ok(m.mark && m.mark.loaded && m.mark.h === 28, `${at}: the brand's mark drew as an image (${JSON.stringify(m.mark)})`);
+      if (width === 375) {
+        assert.equal(m.state, 'bottom', at);
+        assert.ok(m.nav.y + m.nav.h >= height - 2 && m.nav.w >= width - 2, `${at}: the navigation is a bottom bar (${JSON.stringify(m.nav)})`);
+      } else {
+        assert.equal(m.state, 'top', at);
+        assert.ok(m.nav.y < m.col.y && m.nav.y >= m.head.y + m.head.h - 1, `${at}: the navigation sits under the header (${JSON.stringify({ nav: m.nav, head: m.head })})`);
+        assert.ok(m.col.w <= 880 && Math.abs(m.col.x - (width - m.col.w) / 2) <= 10, `${at}: the column is at most 880 px and centred (${JSON.stringify(m.col)})`);
+      }
+    }
+    assert.deepEqual(b.thrown, [], 'the page threw nothing');
+  } finally {
+    await b.close();
+  }
 });

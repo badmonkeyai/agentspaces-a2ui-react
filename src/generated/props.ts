@@ -759,7 +759,7 @@ export interface BoardProps {
   [extra: string]: unknown;
 }
 
-/** agentspaces-work: Dated rows in month, week, day and agenda views, coloured by category from the look, with keyboard date navigation, slot and event selection, and rescheduling by drag or menu. The week and the day are a grid of hour slots (arrow keys between slots, Enter runs slotAction with the slot's {start, end}); a month day's "+N more" opens that day. A category of the legend runs categoryAction with {field, value}, such as toggleFilter. Times are stored in UTC and shown in the viewer's zone; a date field carries no zone (the grid pattern). */
+/** agentspaces-work: Dated rows in month, week, day, agenda and resource views, coloured by category from the look, with keyboard date navigation, slot and event selection, and rescheduling by drag or menu. The week and the day are a grid of hour slots (arrow keys between slots, Enter runs slotAction with the slot's {start, end}); a month day's "+N more" opens that day. The resource view (resourceField) is a grid of a row per resource and a column per day of the week: the arrow keys move between resources and days, Enter runs slotAction with {start, end, resource}, and a move to another row or day runs moveAction with {id, start, end, rev, resource}. A category of the legend runs categoryAction with {field, value}, such as toggleFilter. Times are stored in UTC and shown in the viewer's zone; a date field carries no zone (the grid pattern). */
 export interface CalendarProps {
   id: string;
   component: "Calendar";
@@ -768,14 +768,16 @@ export interface CalendarProps {
   endField?: string;
   titleField: string;
   categoryField?: string;
+  resourceField?: string;   // the field naming each row's resource (a person, a crew, a room): the resource view draws a row per value, and a row with none under Unassigned
+  resources?: Array<{ value: string; label?: string }>;   // the resource view's rows in order, with their labels; a resource the rows name and this list does not follows them; the rows' own values, sorted, when absent
   idField?: string;
   revField?: string;
-  view?: "month" | "week" | "day" | "agenda";
+  view?: "month" | "week" | "day" | "agenda" | "resource";   // the view it opens on; resource needs resourceField
   date?: string;   // the day it opens on (YYYY-MM-DD); today by default
   rangePath?: string;   // a page path where the calendar writes the range it shows, {start, end}: the first and the last visible day's start and end in the viewer's zone, as RFC 3339 instants in UTC; a binding reads the visible range by where.<startField> against <rangePath>/start and <rangePath>/end
   eventAction?: unknown;   // an A2UI 1.0 action: an event for the agent, or a functionCall (a client function such as toggleFilter or sequence); relative @path bindings in it resolve against the item it acts on
-  slotAction?: unknown;   // an A2UI 1.0 action: an event for the agent, or a functionCall (a client function such as toggleFilter or sequence); relative @path bindings in it resolve against the item it acts on
-  moveAction?: unknown;   // an A2UI 1.0 action: an event for the agent, or a functionCall (a client function such as toggleFilter or sequence); relative @path bindings in it resolve against the item it acts on
+  slotAction?: unknown;   // an A2UI 1.0 action: an event for the agent, or a functionCall (a client function such as toggleFilter or sequence); relative @path bindings in it resolve against the item it acts on; a slot runs it with {start, end}, and in the resource view with {start, end, resource}
+  moveAction?: unknown;   // an A2UI 1.0 action: an event for the agent, or a functionCall (a client function such as toggleFilter or sequence); relative @path bindings in it resolve against the item it acts on; a move runs it with {id, start, end, rev}, and in the resource view with resource, the row's value, as well
   categoryAction?: unknown;   // an A2UI 1.0 action: an event for the agent, or a functionCall (a client function such as toggleFilter or sequence); relative @path bindings in it resolve against the item it acts on; a category of the legend runs it with {field, value}
   filterBy?: Array<string>;   // the page filters (/_page/filters/<field>) this view follows: rows whose field a filter does not admit are dimmed (a chart) or left out (a table, a board, a calendar, a figure)
   title?: string;
@@ -785,7 +787,7 @@ export interface CalendarProps {
   [extra: string]: unknown;
 }
 
-/** agentspaces-work: Notes in CommonMark with a toolbar (headings, emphasis, code, lists, checklists, links, quotes), a preview and counts. It stores sanitized CommonMark text, never HTML. */
+/** agentspaces-work: Notes in CommonMark with a toolbar (headings, emphasis, code, lists, checklists, links, quotes and tables), a preview and counts. A table is a GitHub Flavored Markdown pipe table: the toolbar inserts one and, with the caret in it, adds and removes its rows and columns; the counts read its cells' words, not its pipes. It stores sanitized CommonMark text, never HTML (the toolbar pattern). */
 export interface RichEditorProps {
   id: string;
   component: "RichEditor";
@@ -800,11 +802,30 @@ export interface RichEditorProps {
   [extra: string]: unknown;
 }
 
+/** agentspaces-work: A canvas of typed nodes joined by edges: a palette of node types (each with its ports, shape, size and inspector fields), ports an edge joins from an output to an input of the same type (or any), snapping to a grid, an inspector for the selected node, zoom and pan, and the arrow keys to nudge a node. It reads and writes {nodes, edges} at value (FlowGraph) and, with changeAction, runs that action with {nodes, edges} after each change. Every pointer action has a keyboard way: the palette adds a node, the arrow keys move it, the inspector connects, renames, resizes and removes; drag is never the only way (the toolbar pattern for the palette and the tools, a button per node). */
+export interface FlowCanvasProps {
+  id: string;
+  component: "FlowCanvas";
+  value: string;   // where the flow lives: {nodes, edges} as FlowGraph declares; an empty canvas when nothing is there yet
+  title?: string;   // the canvas's name, shown above it and said by a screen reader
+  palette: Array<{ type: string; label?: string; shape?: "rounded" | "rect" | "ellipse" | "diamond"; width?: number; height?: number; ports?: Array<{ id: string; label?: string; direction: "in" | "out"; type?: string }>; fields?: Array<{ name: string; label?: string; type?: "text" | "number" | "select" | "checkbox"; options?: Array<string> }> }>;   // the kinds of node a person adds, in order; a node whose type the palette lacks still draws, with an input and an output of type any
+  grid?: number;   // the grid step in canvas units: an added or dragged node snaps to it, and an arrow key moves a node one step (Shift and an arrow, four)
+  snap?: boolean;   // snap the nodes to the grid; without it an arrow key still moves a node one grid step
+  height?: number;   // the canvas's height in pixels; its width is its container's
+  maxNodes?: number;   // the most nodes a person may add
+  readOnly?: boolean;   // show the flow without editing it: no palette, no moves, an inspector that only reads
+  changeAction?: unknown;   // an A2UI 1.0 action: an event for the agent, or a functionCall (a client function such as toggleFilter or sequence); relative @path bindings in it resolve against the item it acts on; it runs with {nodes, edges} after each change a person makes
+  "@catalogId"?: string;
+  "@accessibility"?: unknown;
+  "@metadata"?: { extensions?: unknown };
+  [extra: string]: unknown;
+}
+
 /** What each open catalog requires of each component, by catalog id then name. */
 export const OPEN_REQUIRED: Record<string, Record<string, readonly string[]>> = {
   "agentspaces-viz": { Chart: ["kind","series"], Visualize: ["rows","x"], DataTable: ["columns","rows"], Map: ["layers"], Graph: ["nodes","edges"], GraphView: [], Timeline: ["events"], Report: ["title","sections"], Notification: ["items","ackAction"], Form: ["submitAction"], Stat: ["label"], Window: ["title","child"], Conversation: ["lines","key"], Notice: ["title"], Toolbar: ["actions"], KeyValue: [], Prose: ["text"], TitleBar: ["title"], Menu: ["items"], Split: ["panes"], Drawer: ["child","open"], FilterBar: ["fields"], Badge: ["text"], ProgressBar: ["value"], Breadcrumb: ["items"], EmptyState: ["title"], DiffViewer: ["before","after"] },
   "agentspaces-widgets": { ChatInput: [], FileShare: [], ApprovalCard: [], TimelineStrip: [], Chat: [], FileTree: [], FilePreview: [], ConversationList: [] },
   "agentspaces-geo": { GeoMap: ["layers"], FeatureCard: ["map"], FeatureSearch: ["map"], Watchbox: ["path"], LayerMenu: ["map"] },
   "agentspaces-blocks": { CodeBlock: [], Diagram: [], DependencyGraph: [], ChartBlock: [], TableBlock: [] },
-  "agentspaces-work": { Stepper: ["steps","submitAction"], Board: ["rows","laneField","lanes"], Calendar: ["rows","startField","titleField"], RichEditor: ["value","label"] },
+  "agentspaces-work": { Stepper: ["steps","submitAction"], Board: ["rows","laneField","lanes"], Calendar: ["rows","startField","titleField"], RichEditor: ["value","label"], FlowCanvas: ["value","palette"] },
 };

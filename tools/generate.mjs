@@ -159,7 +159,11 @@ export interface ModeTokens {
   shadow?: 'none' | 'soft' | 'strong';
   finish?: 'flat' | 'gradient';
 }
-export interface LookAndFeel { schemaVersion: 1; id: string; name?: string; tokens: ModeTokens; dark?: ModeTokens; texture?: { fill?: 'diagonal' | 'dots' | 'none' }; validated?: { at?: string; by?: string; ok?: boolean }; version?: number; state?: string }
+/** A look's brand (version 2): its title, its mark (an image address, never a data: or javascript: URL) and its header's colours. */
+export interface LookBrand { title: string; mark?: { src: string; alt: string; mediaType?: 'image/svg+xml' | 'image/png'; digest?: string; size?: number }; colors?: { header?: string; headerInk?: string } }
+/** The tokens one width class overrides (version 2): mobile below 768 px of the page's width, desktop from 768 px. */
+export interface LookBreakpoint { density?: 'comfortable' | 'compact'; scale?: number[]; radius?: number }
+export interface LookAndFeel { schemaVersion: 1 | 2; id: string; name?: string; tokens: ModeTokens; dark?: ModeTokens; texture?: { fill?: 'diagonal' | 'dots' | 'none' }; validated?: { at?: string; by?: string; ok?: boolean }; version?: number; state?: string; brand?: LookBrand; breakpoints?: { mobile?: LookBreakpoint; desktop?: LookBreakpoint } }
 `;
 
 const outputs = { 'catalogs.ts': catalogsTs, 'props.ts': propsTs, 'registry.ts': registryTs, 'work-registry.ts': workRegistryTs, 'goldens.ts': goldensTs, 'look.ts': lookTs };

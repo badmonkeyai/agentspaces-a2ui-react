@@ -65,6 +65,9 @@ export { GridLayout, gridSpans, type GridLayoutSpec, type GridArea } from './fra
 export { MasterDetailLayout, selectionPathOf, masterSizeOf, MASTER_DETAIL_SPLIT_PX, type MasterDetailSpec } from './frame/MasterDetailLayout';
 export { useUrlState, readFragment, writeFragment, encodeValue, decodeValue, restoreFromFragment, setFragmentParam, type UrlStateSpec } from './frame/UrlState';
 export { useWidth, useNarrowerThan } from './frame/size';
+export { PortalLayout, loadPortal, portalWidth, portalPages, portalSurfaces, isPortal, PORTAL_WIDTHS, type PortalLayoutSpec, type PortalPage, type PortalProps } from './frame/PortalLayout';
+export { Brand, BrandBar } from './frame/Brand';
+export { brandOf, safeMarkSrc, breakpointTokens, widthClass, BREAKPOINT_PX, BRAND_TITLE_MAX, type DrawnBrand } from './look/brand';
 export { CLIENT_FUNCTIONS, CLIENT_FUNCTION_NAMES, CLIENT_FUNCTIONS_CATALOG, SEQUENCE_MAX, WRITABLE, setPageHost, exporters, toCsv, csvCell, download, chartPng, chartSvg, chartOf, type PageHost, type OverlaySpec, type Exporter, type ClientFunctionName } from './renderer/functions';
 export { useFilters, useFilteredRows, filtersOn, admits, admitsValue, filtering, type Filters } from './viz/crossfilter';
 export { sanitizeCommonMark } from './viz/commonmark';
@@ -81,7 +84,7 @@ export { Icon, ICONS } from './frame/icons';
 export { OPEN_CATALOGS, HOSTED, type OpenCatalogId } from './generated/catalogs';
 // the golden surfaces are the gallery entry's (@agentspaces/a2ui-react/gallery), so a production page does not carry them
 export type { GoldenSurface } from './generated/goldens';
-export { LOOK_SCHEMA, type LookAndFeel, type ModeTokens } from './generated/look';
+export { LOOK_SCHEMA, type LookAndFeel, type ModeTokens, type LookBrand, type LookBreakpoint } from './generated/look';
 export { OPEN_REQUIRED } from './generated/props';
 export * from './generated/props';
 // The blocks of an answer (the agentspaces-blocks catalog): the registry a host extends, and each pack's pure parts

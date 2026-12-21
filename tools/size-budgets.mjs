@@ -30,10 +30,17 @@ export const GOALS = {
     library: {
       'HeatmapView': 3090, 'shared': 969, 'deprecated-views': 6702, 'diff': 1272, 'goldens': 12216, 'graph-gl': 2018,
       'layout-views': 3218, 'map-adapter': 6538, 'tree-view': 3245, 'views': 13515,
+      // 2026-12-21 (look-and-feel version 2, the portal layout): the portal's drawing and its styles, a chunk loaded on first
+      // use, so the package stylesheet (27,552 of its 27,580 B limit) carries none of it; its goal measured as it landed
+      'portal-view': 2479,
     },
     // 2026-12-16 (Phase D part 3, r1 23): the Calendar's week and day slot grid is a chunk loaded on first use (1,515 B
     // measured when it landed), which keeps the work entry within its limit
-    work: { 'work-editor': 1711, 'work-calendar-slots': 1515 },
+    // 2026-12-21 (work catalog release 2, RMX-K-06, K-11, K-12): FlowCanvas's canvas, the calendar's resource view and
+    // the editor's table functions are chunks of their own, each loaded on first use, their goals measured as they landed;
+    // the editor's own chunk carries the five table tools, the counts that skip a table's pipes and the line check that
+    // offers the tools (1,990 B measured; the table functions themselves are the work-table chunk)
+    work: { 'work-editor': 1990, 'work-calendar-slots': 1515, 'work-flow': 7234, 'work-calendar-resources': 1256, 'work-table': 1555 },
   },
 };
 

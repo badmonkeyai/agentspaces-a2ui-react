@@ -1231,6 +1231,54 @@ tr.as-row-pending > td { background: color-mix(in srgb, var(--bma-color-accent) 
   background: var(--bma-color-field, var(--bma-color-surface)); color: var(--bma-color-ink); resize: vertical; }
 .as-richeditor-preview { padding: 8px 12px; border: 1px solid var(--bma-color-line); border-radius: var(--bma-radius); min-height: 120px; }
 .as-richeditor-loading { white-space: pre-wrap; margin: 0; }
+/* release 2 of the work catalog: the editor's table tools (said unavailable outside a table), the calendar's resource
+   view, and FlowCanvas (palette and tools, a grid canvas that pans and zooms, the inspector) */
+.as-richeditor-tools .bma-btn[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+.as-richeditor-preview table { border-collapse: collapse; margin: 8px 0; }
+.as-richeditor-preview :is(th, td) { border: 1px solid var(--bma-color-line); padding: 4px 8px; text-align: left; }
+.as-cal-slots.as-cal-resource { min-width: 720px; }
+.as-cal-res-name { width: 120px; text-align: left !important; white-space: normal !important; color: var(--bma-color-ink); }
+.as-flow, .as-flow-inspector, .as-flow-connect, .as-flow-links { display: grid; gap: 6px; min-width: 0; }
+.as-flow { container: as-flow / inline-size; }
+.as-flow-head, .as-flow-tools, .as-flow-links li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; }
+.as-flow-tools { justify-content: flex-start; }
+.as-flow-tools .bma-btn { min-height: 36px; min-width: 36px; justify-content: center; }
+.as-flow-title, .as-flow-inspector :is(h4, p), .as-flow-connect { margin: 0; }
+.as-flow-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+.as-flow-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 260px); gap: 8px; align-items: start; }
+@container as-flow (max-width: 639px) { .as-flow-main { grid-template-columns: minmax(0, 1fr); } }
+.as-flow-viewport { position: relative; overflow: hidden; touch-action: none; cursor: grab; border: 1px solid var(--bma-color-line-strong, var(--bma-color-line)); border-radius: var(--bma-radius);
+  background: var(--bma-color-surface) radial-gradient(circle, color-mix(in srgb, var(--bma-color-ink) 22%, transparent) 1px, transparent 1.2px); }
+.as-flow-stage, .as-flow-edges { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: visible; color: var(--bma-color-ink-muted); }
+.as-flow-edge-line { fill: none; stroke: currentColor; stroke-width: 2; pointer-events: none; }
+.as-flow-edge-line.pending { stroke-dasharray: 6 4; }
+.as-flow-edge-hit { fill: none; stroke: transparent; stroke-width: 12; pointer-events: stroke; cursor: pointer; }
+.as-flow-edge.picked { color: var(--bma-color-accent); }
+.as-flow-edge-label { font-size: 12px; fill: var(--bma-color-ink); }
+.as-flow-node { position: absolute; }
+.as-flow-node-body { font: inherit; display: flex; flex-direction: column; justify-content: center; width: 100%; height: 100%; box-sizing: border-box; padding: 4px 10px; overflow: hidden; cursor: move; text-align: left;
+  border: 1px solid var(--bma-color-line-strong, var(--bma-color-line)); border-left: 6px solid var(--as-flow-hue); border-radius: 8px; background: var(--bma-color-panel, var(--bma-color-surface)); color: var(--bma-color-ink); }
+.shape-rect > .as-flow-node-body { border-radius: 2px; }
+.shape-ellipse > .as-flow-node-body, .shape-diamond > .as-flow-node-body { border: 3px solid var(--as-flow-hue); border-radius: 50%; align-items: center; text-align: center; }
+.shape-diamond > .as-flow-node-body { border-radius: 2px; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.as-flow-node.picked > .as-flow-node-body { box-shadow: 0 0 0 2px var(--bma-color-accent); }
+.as-flow-node-body:focus-visible, .as-flow-viewport:focus-visible { outline: 3px solid var(--bma-color-accent); outline-offset: 2px; }
+.as-flow-node-label, .as-flow-node-type { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.as-flow-node-label { font-weight: 600; font-size: 13px; }
+.as-flow-node-type { color: var(--bma-color-ink-muted); }
+.as-flow-port { position: absolute; width: 12px; height: 12px; margin-top: -6px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--bma-color-ink-muted); background: var(--bma-color-surface); cursor: crosshair; }
+.as-flow-port.in { left: -6px; }
+.as-flow-port.out { right: -6px; }
+.as-flow-port:is(.open, .active) { border-color: var(--bma-color-accent); background: var(--bma-color-accent); }
+.as-flow-empty { position: absolute; inset: 45% 0 auto; text-align: center; pointer-events: none; }
+.as-flow-inspector { padding: 8px 10px; border: 1px solid var(--bma-color-line); border-radius: var(--bma-radius); }
+.as-flow-field { display: grid; gap: 2px; font-size: var(--bma-font-s); }
+.as-flow-field :is(input, select) { font: inherit; min-height: 32px; width: 100%; box-sizing: border-box; padding: 2px 6px; border: 1px solid var(--bma-color-line-strong, var(--bma-color-line)); border-radius: var(--bma-radius); background: var(--bma-color-field, var(--bma-color-surface)); color: var(--bma-color-ink); }
+.as-flow-check { display: flex; gap: 6px; }
+.as-flow-check input { width: auto; min-height: 0; }
+.as-flow-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.as-flow-connect { padding: 6px 8px; border: 1px solid var(--bma-color-line); border-radius: var(--bma-radius); font-size: var(--bma-font-s); }
+.as-flow-links { list-style: none; padding: 0; font-size: var(--bma-font-s); }
 
 /* the finish of a look (A2UI Remix themes, 2026-12-15): a 'gradient' look (Metal) lights its buttons, table heads and
    bars from the top with a subtle sheen over their own colours, and marks the current page with its highlight; a flat

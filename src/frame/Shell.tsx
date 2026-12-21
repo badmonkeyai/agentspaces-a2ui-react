@@ -25,6 +25,7 @@ import { MasterDetailLayout, type MasterDetailSpec } from './MasterDetailLayout'
 import { readFragment, setFragmentParam, useUrlState, type UrlStateSpec } from './UrlState';
 import { setPageHost, type OverlaySpec } from '../renderer/functions';
 import { pageSet } from '../renderer/implementation';
+import { BrandBar } from './Brand';
 
 export interface ShellNavPage { page: string; title?: string; icon?: string }
 export interface ShellNav { kind: 'tabs' | 'rail' | 'topbar' | 'bottom-bar'; pages: ShellNavPage[]; brand?: boolean }
@@ -172,10 +173,12 @@ export function Shell({ surfaces, render, shell, layout, pageLayouts }: ShellPro
       </ul>
     </nav>
   );
+  // a design's nav.brand (look-and-feel version 2): the look's mark and title before the navigation; a bottom bar keeps its targets
+  const bar = nav.brand === true && nav.kind !== 'bottom-bar' ? <BrandBar kind={nav.kind}>{menu}</BrandBar> : menu;
   return (
     <div className="as-shell-host">
       <div className={'as-shell as-shell-' + nav.kind}>
-        {menu}
+        {bar}
         <div className="as-shell-content" inert={top ? true : undefined}>
           {pages.map(panel)}
           {extra.map(p => <section key={p} className="as-page" aria-label={p} hidden={p !== current} data-page={p}>{drawPage(p)}</section>)}

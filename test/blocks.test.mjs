@@ -155,3 +155,39 @@ test('a block that scrolls sideways is a named group a keyboard reaches; one tha
     saved.forEach(([k, d]) => (d ? Object.defineProperty(proto, k, d) : delete proto[k]));
   }
 });
+
+// srad/a2ui-remix.md RMX-G-09: an a2ui block is a screen its host compiles and checks; the open renderer draws none
+test('an a2ui block where no host draws one is a short note, never its markup', async () => {
+  const a = await answer('Here.\n\n' + fence('a2ui', 'root = Text("<b>hi</b>")') + '\n\nAfter.', ['a2ui']);
+  assert.match(a.text(), /This answer holds a screen this page cannot show\./);
+  assert.doesNotMatch(a.text(), /root =|<b>/, 'no markup of the block');
+  assert.match(a.text(), /Here\.[\s\S]*After\./, 'the words around it stay');
+  const big = await answer(fence('a2ui', 'x'.repeat(300 * 1024)), ['a2ui']);
+  assert.match(big.text(), /holds a screen this page cannot show/, 'a large one too, never as code');
+  await a.unmount();
+  await big.unmount();
+});
+
+test('a host\'s a2ui renderer reads the answer\'s line, and a person\'s line never reaches it', async () => {
+  const seen = [];
+  const Host = ({ code }) => { const b = React.useContext(ui.BlocksContext); seen.push({ code, line: b.line }); return React.createElement('span', { className: 'host-screen' }, 'drawn'); };
+  ui.registerBlockRenderer(['a2ui'], { Component: Host, maxBytes: 1 << 20, pack: 'test' });
+  try {
+    const rows = [{ id: 'q', key: 'k', from: { kind: 'person', name: 'ana' }, text: fence('a2ui', 'root = Text("mine")'), format: 'text/markdown', at: '2026-12-12T10:00:00Z' },
+      { id: 'a', key: 'k', from: { kind: 'agent', name: 'helper' }, text: 'Look:\n' + fence('a2ui', 'root = Text("theirs")'), format: 'text/markdown', inReplyTo: 'q', at: '2026-12-12T10:00:01Z' }];
+    const env = [
+      { version: '1.0', createSurface: { surfaceId: 's2', catalogId: 'agentspaces-widgets' } },
+      { version: '1.0', updateComponents: { surfaceId: 's2', components: [{ id: 'root', component: 'Column', children: ['chat'] }, { id: 'chat', component: 'Chat', key: 'k', blocks: ['a2ui'] }] } },
+      { version: '1.0', updateDataModel: { surfaceId: 's2', path: '/', value: { conversations: rows } } },
+    ];
+    const m = await mount(React.createElement(ui.Surfaces, { envelopes: env, onAction: () => undefined }));
+    await settle();
+    assert.equal(m.container.querySelectorAll('.host-screen').length, 1, 'the agent\'s block alone');
+    assert.ok(seen.every(s => s.line?.id === 'a' && s.line?.kind === 'agent' && s.line?.surface === 's2'), JSON.stringify(seen));
+    assert.ok(seen.some(s => s.code.includes('theirs')) && !seen.some(s => s.code.includes('mine')));
+    assert.match(m.container.textContent, /root = Text\("mine"\)/, 'the person\'s line stays their words');
+    await m.unmount();
+  } finally {
+    ui.registerBlockRenderer(['a2ui'], { Component: ui.HostScreen, maxBytes: Number.MAX_SAFE_INTEGER, pack: 'host' });
+  }
+});

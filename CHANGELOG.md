@@ -4,6 +4,18 @@ What changed in the open React renderer, newest first.
 
 ## Unreleased: 0.8.0
 
+- **The `a2ui` fence: a host-drawn screen in an answer** (2026-12-21). Additive.
+  - A Chat's `blocks` may name `a2ui`: an agent's A2UI Express block, which the host compiles, checks and draws as a small screen under the answer. The open renderer compiles no model output: with no host renderer registered, the block is a short note ("This answer holds a screen this page cannot show."), never its markup.
+  - `Blocks` gains `line` (`BlockLine`: the line's id, who wrote it, and the chat's surface), so a host's block renderer can ask its host about that answer. A person's line is never drawn as Markdown, so it never reaches a block renderer.
+  - New tests in `blocks`.
+
+- **The catalog pack contract** (2026-12-21): `@agentspaces/a2ui-react/thirdparty` and `@agentspaces/a2ui-react/pack-register`, two entries of their own. Additive: nothing changes for a page without packs.
+  - `definePack` checks a pack's catalog: the id, the UAX #31 names, closed and self-contained schemas, and one implementation per component. It throws a `PackError` naming every problem.
+  - Each component's properties are checked as it draws (`checkProps`). Each component draws in its own error boundary and its own shadow root, and its style sheet stays there (`cssProblems` refuses `@import`, `url()`, `@font-face`, `:root`, `html`, `body` and the rest).
+  - The look reaches a pack only through the `--as-*` tokens (`tokens`, `tokenBridge`). A component gets a narrow context: the data model and its own actions.
+  - `registerPack` registers a pack's components, and its code loads when a surface first draws one.
+  - New test `thirdparty`, and a new document, [Writing a catalog pack](docs/packs.md).
+
 - **The portal layout, a look's brand and its breakpoints** (2026-12-21, look-and-feel version 2). Additive: a page without them draws as before.
   - `Pages` draws `layout: { kind: 'portal', pages, hero, footer, maxWidth, brand, kicker }`: a centred column (480 to 1440 px, 960 by default), a hero, pages behind a one-stop navigation (arrow keys, Home, End; the page in `#page=`), and a footer. Below 768 px of its own width the navigation is a bottom bar (a container query) with the safe-area insets and 44 px targets. It claims the page's bar, so the page's tools ride in its header. Its drawing and its styles are the `portal-view` chunk (`loadPortal`), so the package stylesheet carries none of it.
   - `Brand`, `brandOf` and `safeMarkSrc`: a look's `brand` (a title, a mark, header colours). The mark draws only as an `<img>` from a same-origin path or an https URL; `javascript:`, `data:`, `http:`, protocol-relative and parent-path addresses are dropped, in any case or spacing. Header colours are used only at 4.5:1. A shell's `nav.brand` draws it before the navigation (not in a bottom bar).

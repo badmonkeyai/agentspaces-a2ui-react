@@ -678,7 +678,7 @@ export function ChatView({ o, ctx }: { o: ChatOptions; ctx: Ctx }) {
               <div className="bubble">
                 <div className="meta"><b>{who}</b> <time className="bma-muted bma-small" dateTime={when?.toISOString()} title={when?.toLocaleString()}>{chatTime(l)}</time></div>
                 {request ? <ConfirmCard c={request} done={answered.get(id + '/' + request.invocationId)} onAnswer={answer} />
-                  : <div className="text">{markdown ? <BlocksContext.Provider value={blocks}><Markdown markdown={String(l.text ?? '')} copy /></BlocksContext.Provider> : <PlainText text={String(l.text ?? '')} />}</div>}
+                  : <div className="text">{markdown ? <BlocksContext.Provider value={{ ...blocks, line: { id: lineId, kind, surface: ctx.surfaceId } }}><Markdown markdown={String(l.text ?? '')} copy /></BlocksContext.Provider> : <PlainText text={String(l.text ?? '')} />}</div>}
                 {attachments.length ? <div className="as-chat-chips">{attachments.map(a => chip(a, nameOf(a), 'attachment'))}</div> : null}
                 {cites.some(c => String(c.file ?? '').startsWith(CHAT_FILE)) ? <div className="as-chat-saved">{cites.filter(c => String(c.file ?? '').startsWith(CHAT_FILE))
                   .map(c => { const name = String(c.file).slice(CHAT_FILE.length); return <ChatFileCard key={name} file={{ name }} ctx={ctx} />; })}</div> : null}

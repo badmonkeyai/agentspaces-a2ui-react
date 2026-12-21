@@ -30,8 +30,17 @@ export function blockRenderer(lang: string): BlockRenderer | undefined {
 /** A file an image of an answer may name (file:<id>), and how the page reaches its bytes. */
 export interface BlockFile { id?: unknown; name?: unknown; mediaType?: unknown; root?: unknown }
 
-/** What the blocks of a Markdown text may draw: the fence languages enabled, and the files images may name. */
-export interface Blocks { enabled: ReadonlySet<string>; files?: readonly BlockFile[]; fileUrl?: (file: BlockFile) => string }
+/**
+ * The chat line a Markdown text belongs to: its id, who wrote it (agent or person) and the surface its chat is on, for a
+ * host's renderer that asks its host about that line.
+ */
+export interface BlockLine { id: string; kind: string; surface: string }
+
+/**
+ * What the blocks of a Markdown text may draw: the fence languages enabled, the files images may name, and the line
+ * the text is (a chat gives each answer its own; a block renderer reads it with useBlocks).
+ */
+export interface Blocks { enabled: ReadonlySet<string>; files?: readonly BlockFile[]; fileUrl?: (file: BlockFile) => string; line?: BlockLine }
 
 /** The blocks a Markdown text inside it draws; none outside a page that enables them. */
 export const BlocksContext = createContext<Blocks>({ enabled: new Set() });

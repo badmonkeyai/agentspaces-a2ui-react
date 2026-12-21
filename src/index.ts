@@ -88,8 +88,8 @@ export { LOOK_SCHEMA, type LookAndFeel, type ModeTokens, type LookBrand, type Lo
 export { OPEN_REQUIRED } from './generated/props';
 export * from './generated/props';
 // The blocks of an answer (the agentspaces-blocks catalog): the registry a host extends, and each pack's pure parts
-export { registerBlockRenderer, blockRenderer, BlocksContext, BlockFence, AsCode, fenceLang, BlockError, type BlockProps, type BlockRenderer, type Blocks, type BlockFile } from './blocks/registry';
-export { CodePack, DiagramPack, GraphPack, ChartPack, TablePack } from './blocks';
+export { registerBlockRenderer, blockRenderer, BlocksContext, BlockFence, AsCode, fenceLang, BlockError, type BlockProps, type BlockRenderer, type Blocks, type BlockFile, type BlockLine } from './blocks/registry';
+export { CodePack, DiagramPack, GraphPack, ChartPack, TablePack, HostScreen } from './blocks';
 export { highlighter } from './blocks/code';
 export { MERMAID_SETTINGS, SVG_SANITIZE, sanitizeSvg, useMermaidDraw } from './blocks/mermaid';
 export { parseGraph, columns as graphColumns, MAX_NODES as GRAPH_MAX_NODES } from './blocks/graph';

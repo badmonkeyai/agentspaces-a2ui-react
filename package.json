@@ -41,6 +41,14 @@
       "types": "./dist/types/src/components/work/index.d.ts",
       "default": "./dist/work.js"
     },
+    "./thirdparty": {
+      "types": "./dist/types/src/renderer/thirdparty.d.ts",
+      "default": "./dist/thirdparty.js"
+    },
+    "./pack-register": {
+      "types": "./dist/types/src/renderer/pack-register.d.ts",
+      "default": "./dist/pack-register.js"
+    },
     "./gallery": {
       "types": "./dist/types/src/gallery.d.ts",
       "default": "./dist/gallery/index.js"

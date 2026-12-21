@@ -23,7 +23,9 @@ export const GOALS = {
   // 2026-12-16 (owner, after Phase D part 3): library, work, css and the two start-up totals re-measured after the renderer
   // and accessibility fixes (srad/a2ui-remix.md §6.8); the library chunk editor, gone since the work entry builds the
   // editor once, has no goal
-  entries: { library: 57152, elements: 4716, gallery: 12216, work: 8006, css: 25073 },
+  // 2026-12-21 (the third-party pack contract): the thirdparty entry (the contract a pack imports) and the pack-register
+  // entry (what a host's start-up carries), their goals measured as they landed
+  entries: { library: 57152, elements: 4716, gallery: 12216, work: 8006, css: 25073, thirdparty: 3388, 'pack-register': 840 },
   // each script entry's file and the chunks it imports when it loads (library 17 files, work 1, on 2026-12-16)
   startup: { library: 109239, work: 8006 },
   chunks: {

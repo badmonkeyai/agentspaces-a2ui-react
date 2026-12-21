@@ -36,6 +36,21 @@ const toMain = { name: 'to-main-entry', setup(b) {
   });
 } };
 const workBuild = await build({ ...common, entryPoints: { work: 'src/components/work/index.ts' }, outdir: 'dist', splitting: true, chunkNames: 'chunks/work-[name]-[hash]', external: [...peers, '@agentspaces/a2ui-react'], plugins: [toMain], metafile: true });
+// the third-party pack contract (@agentspaces/a2ui-react/thirdparty: definePack, the property checks, the boundary, the
+// shadow root and the token bridge, which a pack's own code imports) and the registration alone
+// (@agentspaces/a2ui-react/pack-register: what a host's start-up carries); what either imports of the renderer is the
+// main entry's, imported from the package, as the work entry's is
+const toMainExcept = files => ({ name: 'to-main-entry-except', setup(b) {
+  b.onResolve({ filter: /^\.{1,2}\// }, args => {
+    const at = resolve(args.resolveDir, args.path).replace(/\.tsx?$/, '');
+    if (!at.startsWith(src) || files.some(f => at === resolve(f).replace(/\.tsx?$/, ''))) return undefined;
+    return { path: '@agentspaces/a2ui-react', external: true };
+  });
+} });
+await build({ ...common, entryPoints: { thirdparty: 'src/renderer/thirdparty.ts' }, outdir: 'dist', external: [...peers, '@agentspaces/a2ui-react'],
+  plugins: [toMainExcept(['src/renderer/thirdparty.ts', 'src/renderer/pack-register.ts'])] });
+await build({ ...common, entryPoints: { 'pack-register': 'src/renderer/pack-register.ts' }, outdir: 'dist', external: [...peers, '@agentspaces/a2ui-react'],
+  plugins: [toMainExcept(['src/renderer/pack-register.ts'])] });
 // the golden surfaces alone, data for a gallery or a conformance test (./gallery), kept out of dist/index.js (audit F8)
 await build({ ...common, entryPoints: { 'gallery/index': 'src/gallery.ts' }, outdir: 'dist' });
 await build({ ...common, entryPoints: { gallery: 'src/gallery/main.tsx', layouts: 'src/gallery/layouts.tsx' }, outdir: 'dist', splitting: true, chunkNames: 'chunks/[name]-[hash]', external: [], plugins: [noElk] });
@@ -81,6 +96,8 @@ const report = { version, library: { bytes: readFileSync('dist/index.js').length
   // the work entry, its start-up total (work.js and the chunks it imports when it loads) and the chunks it loads on first
   // use (the editor's body), each measured gzipped (its budgets are its own)
   work: { bytes: readFileSync('dist/work.js').length, gzip: gz('work.js'), atLoad: workChunks.atLoad, chunks: workChunks.chunks },
+  // the pack contract's entry: what a host loads to register packs (each pack's own code is the host's chunk)
+  thirdparty: { gzip: gz('thirdparty.js') }, 'pack-register': { gzip: gz('pack-register.js') },
   css: { gzip: gz('a2ui-react.css') } };
 writeFileSync('dist/size.json', JSON.stringify(report, null, 2) + '\n');
 console.log(`built dist/index.js (${report.library.gzip} B gzipped), dist/work.js (${report.work.gzip} B gzipped), dist/elements.js, dist/a2ui-react.css, dist/gallery.html`);

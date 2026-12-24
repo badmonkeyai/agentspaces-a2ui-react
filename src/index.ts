@@ -16,7 +16,7 @@ export { define, useData, usePaths, useRows, useArrived, fmt, FaultContext, bind
 export { LookAndFeelProvider, useLook } from './look/provider';
 export { cssVariables, stylesheet, modeTokens, withAlpha, sheens, isDarkSurface, SHEEN, DEFAULT_LOOK } from './look/css';
 export { BUILT_IN_LOOKS, builtInLook, hasDarkMode } from './look/themes';
-export { validatePalette, validateLook, textContrast, contrast, type PaletteReport, type PaletteCheck } from './look/palette';
+export { validatePalette, validateLook, textContrast, contrast, type PaletteReport, type PaletteCheck, type LookReport, type LookColours, type TextColours } from './look/palette';
 export { Markdown } from './viz/Markdown';
 export { WindowPanel, placementOf, type WindowPanelProps, type Placement } from './viz/WindowPanel';
 export { bearing, headingOf, polygonOf, inside, iconUrl, iconName, ICON_NAMES, KeyOrder, TrailBook, trailOf, hueOf, layersOf, boundsOf, rowsOf, positioned, severityOf, labelOf, legendName, LAYER_KINDS, type LayerSpec, type MapLayer, type Row, type LayerKind } from './viz/geo';

@@ -166,6 +166,27 @@ test('the pages default to every surface but the hero and the footer; one page d
   await one.unmount();
 });
 
+// found by a functional test run: the field adjuster's portal names Visits, a page with no components whose own
+// layout is a master-detail of visitList and visit (pageLayouts, as the app page passes it); the portal drew render('visits')
+// alone, so the page was empty. A page with its own layout draws through it, inside the portal; the others as before.
+test('a portal page with a layout of its own (a master-detail) draws its master and detail surfaces inside the portal', async () => {
+  await ui.loadPortal();
+  history.replaceState(null, '', '#page=visits');
+  const layout = { kind: 'portal', hero: 'welcome', footer: 'contact', pages: [{ page: 'visits', label: 'Visits' }, { page: 'help', label: 'Help' }] };
+  const pageLayouts = { visits: { kind: 'master-detail', master: 'visitList', detail: 'visit', mode: 'split', emptyDetail: 'Pick a visit to open its claim.' } };
+  const { container, unmount } = await mount(React.createElement(ui.LookAndFeelProvider, { look: BRANDED },
+    React.createElement(ui.Pages, { surfaces: ['welcome', 'visitList', 'visit', 'visits', 'help', 'contact'], render, layout, pageLayouts, title: 'Field adjuster' })));
+  await flush();
+  const visits = container.querySelector('.as-portal-page[data-page="visits"]');
+  assert.ok(visits && !visits.hidden, 'the Visits page is the current one');
+  assert.ok(visits.querySelector('[data-surface="visitList"]'), 'the master surface draws inside the portal page');
+  assert.match(visits.textContent, /Pick a visit to open its claim\./, 'the detail says its empty words until a selection');
+  assert.equal(visits.querySelector('[data-surface="visits"]'), null, 'the page itself is drawn through its layout, not as a surface');
+  assert.ok(container.querySelector('.as-portal-page[data-page="help"] [data-surface="help"]'), 'a page without a layout draws as before');
+  assert.ok(container.querySelector('section.as-portal-hero [data-surface="welcome"]'), 'the hero as before');
+  await unmount();
+});
+
 const source = readFileSync(new URL('../node_modules/axe-core/axe.min.js', import.meta.url), 'utf8');
 new Function('window', 'document', source)(window, document);
 const axe = window.axe;

@@ -1,4 +1,4 @@
-// agentspaces-work/FlowCanvas (srad/a2ui-remix.md RMX-K-06): typed node palettes, ports and edges, snapping, an
+// agentspaces-work/FlowCanvas: typed node palettes, ports and edges, snapping, an
 // inspector, zoom and pan, keyboard nudging, and {nodes, edges} persistence at the value with changeAction. Every pointer
 // action has a keyboard way. Each test names the feature it checks, so a test fails when that feature is taken out.
 import test from 'node:test';

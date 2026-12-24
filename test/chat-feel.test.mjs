@@ -96,7 +96,7 @@ test('an answered line keeps the steps it showed once its progress is withdrawn,
   await unmount();
 });
 
-// the chat polish (srad/seamless-setup.md, "Build record: chat polish"; the real-model rerun of 2026-12-16): the answer
+// the chat polish (a real-model rerun of 2026-12-16): the answer
 // landed 28 px below where thinking stood, because the steps row appeared above it, under the question, in the same
 // moment. The browser counts no layout shift for that; tools/chat-probe.mjs measures the top edges in Chrome (goal 0 px,
 // limit 2 px). Here: nothing is added above the answer as it lands, and the steps ride under the answer's text.

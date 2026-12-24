@@ -97,7 +97,7 @@
 .as-bulk-bar .as-bulk-count { font-weight: 550; margin-right: auto; }
 .as-bulk-bar .bma-btn { min-height: 32px; }
 .bma-table td.as-row-actions { white-space: normal; min-width: 8em; }
-/* kismet-life-patterns §10.13: the row buttons wrap within their cell (each button's words stay on one line), and a
+/* A map walk-through's screenshot check: the row buttons wrap within their cell (each button's words stay on one line), and a
    column of long text keeps a reading width, so a note is not squeezed to a word a line */
 .bma-table td.as-row-actions .bma-btn { white-space: nowrap; margin: 2px 4px 2px 0; }
 .bma-table td.as-long { min-width: 18em; }

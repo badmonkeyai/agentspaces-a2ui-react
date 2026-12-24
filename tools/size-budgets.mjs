@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 // The bundle size budgets, gzipped, as dist/size.json measures them (the build writes it). Each goal is the size measured
-// on 2026-12-16 (srad/a2ui-remix.md §6.8, owner decision 3 for Phase C: each goal is today's measured size, a size fails
+// on 2026-12-16 (each goal is that day's measured size, a size fails
 // only past MARGIN (10%) over its goal, and the start-up total has a budget of its own so it cannot creep up; the
 // pre-remix sizes are not restored). Every entry has one, every chunk an entry loads on first use has one, and each script
 // entry has a start-up total: its file with every chunk it imports when it loads (dist/index.js and its 16 static
@@ -17,11 +17,11 @@ export const MARGIN = 0.10;
 /** The goals in bytes, gzipped. */
 export const GOALS = {
   // 2026-12-16 (Phase C decision 3): every goal re-measured. This folds in the ad-hoc raise of the work entry's goal
-  // (7,054 to 7,356 B on 2026-12-15, srad/a2ui-remix.md §10.40, made when Phase B part 3 took it past its limit): 7,356 B
+  // (7,054 to 7,356 B on 2026-12-15, made when an adversarial review's renderer fixes took it past its limit): 7,356 B
   // is now its measured goal like every other, and the library (51,300 to 55,632 B), its start-up total (101,059 to
   // 108,142 B, 17 files), elements and css move to their measured sizes the same way
   // 2026-12-16 (owner, after Phase D part 3): library, work, css and the two start-up totals re-measured after the renderer
-  // and accessibility fixes (srad/a2ui-remix.md §6.8); the library chunk editor, gone since the work entry builds the
+  // and accessibility fixes; the library chunk editor, gone since the work entry builds the
   // editor once, has no goal
   // 2026-12-21 (the third-party pack contract): the thirdparty entry (the contract a pack imports) and the pack-register
   // entry (what a host's start-up carries), their goals measured as they landed

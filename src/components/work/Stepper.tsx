@@ -10,7 +10,8 @@
 // A step a person has not reached is not yet a tab they can open. A submit waits for its answer: the host writes what
 // came of it at /form/<id>/_outcome. Landed, it says so and clears the draft and the values; held for an approval, it
 // says that and clears the draft; refused, it says why, shows each field's error beside it on its step and keeps
-// everything written. A host that answers nothing within SUBMIT_WAIT_MS leaves the draft kept and says so.
+// everything written; still sending (the host sends it again by itself), it says "Sending…" and waits on, the submit
+// held. A host that answers nothing within SUBMIT_WAIT_MS of its last word leaves the draft kept and says so.
 // With schemaRef, each step's fields take their labels, help, options, rules and kind from the data card's JSON Schema at
 // /_schemas/<iri>, as a Form's do: a markdown field draws with the rich editor.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
@@ -91,6 +92,8 @@ export const Stepper = define<StepperProps>('Stepper', ({ props, ctx }) => {
   const answer = sentAt !== null && outcome && outcome.n > sentAt ? outcome : undefined;
   useEffect(() => {
     if (!answer) return;
+    // still sending: wait on for the answer after this one, the submit held
+    if (answer.state === 'sending') { setSentAt(answer.n); setSaid(outcomeLine(answer, '')); return; }
     setSentAt(null);
     if (answer.state === 'saved' || answer.state === 'awaiting') {
       dropDraft();

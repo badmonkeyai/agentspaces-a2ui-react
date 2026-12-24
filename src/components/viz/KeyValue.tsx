@@ -4,7 +4,7 @@
  */
 // agentspaces-viz/KeyValue: facts as label and value pairs: the items given (a literal or a path each), or every
 // scalar field of the object at a path. An item bound to a path whose value is a blank text says nothing, so it is left
-// out (kismet-life-patterns §10.13: the Life Matrix's "Cut" row drew a label over an empty value); a value not there yet
+// out (a matrix's row once drew a label over an empty value); a value not there yet
 // still reads as a dash.
 import { define, fmt, useData, type Ctx } from '../../renderer/implementation';
 import type { KeyValueProps } from '../../generated/props';

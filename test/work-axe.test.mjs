@@ -1,4 +1,4 @@
-// axe-core over each release 2 work feature (srad/a2ui-remix.md RMX-K-06, K-11, K-12; RMX-Q-UX-01), here in the test
+// axe-core over each release 2 work feature (FlowCanvas, the calendar's resource view, the editor's tables), here in the test
 // DOM, in the states a person opens: FlowCanvas as drawn, with a node selected (the inspector, its fields and its
 // connect controls) and with an edge selected; the Calendar's resource view; the RichEditor with a table, its tools ready,
 // and its preview. Colour contrast needs a layout the test DOM has not, so that one rule is left to the gallery's run in

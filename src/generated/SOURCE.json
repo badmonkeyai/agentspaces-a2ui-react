@@ -30,11 +30,11 @@
     },
     "widgetsExamples": {
       "path": "agentspaces-a2ui/src/main/resources/catalogs/agentspaces-widgets/examples.json",
-      "sha256": "de461d71647160e8e452b40d7216b2b3f9cbc6cae36e69543f100608a248bd92"
+      "sha256": "fee31bd80dc96366dd620ddd6acbf3dd341aa78dd560d4dca6d2211e9a446f42"
     },
     "blocksExamples": {
       "path": "agentspaces-a2ui/src/main/resources/catalogs/agentspaces-blocks/examples.json",
-      "sha256": "e2fa5c5cfb375a0123743e1a8bb7368ae933aeb8f615bd6ab9e55ec6507df110"
+      "sha256": "25e28c73e0c7e36ccacad6145c712746f511a5becf3428f4ca067a3065c21b1c"
     },
     "look": {
       "path": "agentspaces-a2ui/src/main/resources/catalogs/look-and-feel.schema.json",

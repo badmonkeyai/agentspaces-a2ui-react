@@ -4,8 +4,8 @@
  */
 // The built-in looks (themes) beside the default: complete looks on the one look-and-feel mechanism, each validated by
 // the palette's six checks and drawn at WCAG 2.2 AA text contrast in every mode it has (test/themes.test.mjs). A host
-// offers them by id; a look with no dark mode draws its light tokens in either mode. The platform ships the same looks
-// (bma-console-common looks/<id>.json), proven equal by bma-ui-react's test/themes.test.mjs.
+// offers them by id; a look with no dark mode draws its light tokens in either mode. A platform may ship the same looks
+// as its own JSON files and prove them equal in its own tests.
 import type { LookAndFeel } from '../generated/look';
 import { DEFAULT_LOOK } from './css';
 

@@ -29,11 +29,12 @@
 // page draws one of them, or ahead by a page that calls loadLayouts; until it arrives the page shows a loading status.
 //
 // A portal layout ({ kind: portal, pages, hero, footer, maxWidth, brand, kicker }, ./PortalLayout) takes the page whole:
-// a centred, mobile-first page for visitors with its own navigation, which a bottom bar replaces on a narrow page.
+// a centred, mobile-first page for visitors with its own navigation, which a bottom bar replaces on a narrow page. A portal's
+// page with its own layout (pageLayouts: a grid or a master-detail) draws through it inside the portal.
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Icon } from './icons';
 import { GeoPages, type GeoLayout } from './geo';
-import { Shell, isPageLayout, type PageLayout, type ShellSpec } from './Shell';
+import { Shell, PageLayoutView, isPageLayout, type PageLayout, type ShellSpec } from './Shell';
 import type { GridLayoutSpec } from './GridLayout';
 import type { MasterDetailSpec } from './MasterDetailLayout';
 import { currentPage, fromHash } from './page-parts';
@@ -108,8 +109,10 @@ function LazyLayout(p: { kind: 'conversation' | 'workspace' | 'split'; surfaces:
 }
 
 export function Pages({ surfaces, render, navigation, layout, persist, title, lede, shell, pageLayouts }: PagesProps) {
-  if (isPortal(layout)) return <PortalLayout surfaces={surfaces} render={render} layout={layout} title={title} lede={lede} />;
   const ownLayouts = pageLayouts && typeof pageLayouts === 'object' ? Object.fromEntries(Object.entries(pageLayouts).filter(([, l]) => isPageLayout(l))) : {};
+  // a portal's page with a layout of its own (a master-detail of visits, a grid) draws through that layout, as under the
+  // shell (FIT run 152: the field adjuster's Visits, a master-detail page with no components, drew nothing)
+  if (isPortal(layout)) return <PortalLayout surfaces={surfaces} render={id => (ownLayouts[id] ? <PageLayoutView layout={ownLayouts[id]} render={render} /> : render(id))} layout={layout} title={title} lede={lede} />;
   if ((shell && typeof shell === 'object') || Object.keys(ownLayouts).length || isPageLayout(layout)) {
     // a shell whose own nav is absent takes the navigation the options carry (a v2 host's tabs or rail)
     const spec: ShellSpec = { ...(shell ?? {}), nav: shell?.nav ?? (navigation && navigation.pages.length ? { kind: navigation.kind, pages: navigation.pages } : undefined) };

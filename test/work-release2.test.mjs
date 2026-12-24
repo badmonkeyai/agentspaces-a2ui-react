@@ -1,4 +1,4 @@
-// Release 2 of the work catalog's Calendar and RichEditor (srad/a2ui-remix.md RMX-K-11, RMX-K-12): the calendar's
+// Release 2 of the work catalog's Calendar and RichEditor: the calendar's
 // resource view (a row per resource, events placed by resource and day, the grid's keys, slot selection with the
 // resource, a move to another resource by drag or by the Move control) and the editor's tables (GitHub Flavored Markdown
 // pipe tables inserted and edited from the toolbar, stored as sanitized CommonMark, previewed as a table, counted by

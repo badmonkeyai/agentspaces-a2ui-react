@@ -82,8 +82,11 @@ export const Form = define<FormProps>('Form', ({ props, ctx }) => {
     if (atValues?.[f.name]) ctx.set(`${errorsAt}/${f.name}`, undefined);
     if (atId?.[f.name]) ctx.set(`${ownErrors}/${f.name}`, undefined);
   };
+  // the host still sends the last submit (it sends it again by itself): "Saving…", and no second submit
+  const sending = answer?.state === 'sending';
   const submit = (e: { preventDefault(): void }) => {
     e.preventDefault();
+    if (sending) return;
     const errors = checkAll(all, values);
     setLocal(errors);
     const names = Object.keys(errors);
@@ -107,7 +110,7 @@ export const Form = define<FormProps>('Form', ({ props, ctx }) => {
     if (answer.state === 'saved') dropDraft();
     else if (answer.state === 'refused' && began && began.rev !== record._rev) ctx.set(`${own}/_base`, { key: recordKey, rev: record._rev });
   }, [answer?.n]); // eslint-disable-line react-hooks/exhaustive-deps
-  const said = answer ? outcomeLine(answer, 'Saved.') : undefined;
+  const said = answer ? outcomeLine(sending ? { ...answer, message: answer.message ?? 'Saving…' } : answer, 'Saved.') : undefined;
   const named = fragment ? fragment.split(/[#/]/).pop() : '';
   if (!all.length) return <div className="bma-empty" data-component="Form">{named ? `The fragment ${named} names no field yet.` : 'This form names no field yet.'}</div>;
   return (
@@ -124,7 +127,7 @@ export const Form = define<FormProps>('Form', ({ props, ctx }) => {
         return s.title ? <fieldset key={i} className="as-form-section"><legend>{s.title}</legend>{s.help ? <p className="as-field-help">{s.help}</p> : null}{body}</fieldset> : <div key={i}>{body}</div>;
       })}
       <div className="as-form-actions">
-        <button type="submit" className="bma-btn primary">{props.submitLabel || props.submitAction}</button>
+        <button type="submit" className="bma-btn primary" disabled={sending} aria-busy={sending || undefined}>{props.submitLabel || props.submitAction}</button>
         {props.cancelAction ? <button type="button" className="bma-btn" onClick={() => ctx.dispatch(props.cancelAction, {})}>{props.cancelLabel || 'Cancel'}</button> : null}
         {said ? <span className={said.alert ? 'as-form-summary as-outcome' : 'as-outcome bma-muted'} role={said.alert ? 'alert' : 'status'}>{said.text}</span> : null}
       </div>

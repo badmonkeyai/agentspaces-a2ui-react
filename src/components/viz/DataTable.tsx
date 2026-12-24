@@ -23,7 +23,7 @@
 // sets the map's pick set to the keys a row's column lists, in place of a dispatch (or beside it, with pick.dispatch,
 // picking keys no table lists yet too), and says what it showed. The table
 // says while its rows have not arrived (loading) and when the value at its path does not read as a table (error).
-// kismet-life-patterns §10.13: a list in a cell reads as its first LIST_MAX items joined by "; " and "+N" for the rest
+// A list in a cell reads as its first LIST_MAX items joined by "; " and "+N" for the rest
 // (its whole text in the cell's title); a column whose text runs long (LONG_TEXT characters in a row on the page) keeps
 // a reading width (class as-long), so a note is not squeezed to a word a line; and the row buttons wrap, never overflow.
 // bulk: a checkbox column of its own (beside select's) picks rows by their record key, kept by key across sort, filter,

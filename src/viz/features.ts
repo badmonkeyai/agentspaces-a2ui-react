@@ -63,7 +63,7 @@ export interface FeatureLayer extends FeatureLayerSpec {
 /**
  * The features a map's fitNew layers (the catalog's GeoMap layer fitNew) did not hold at the last drawing, and records what
  * they hold now in `held` (by layer index). A layer still to arrive is skipped, and a layer's first record fits nothing,
- * so a page that opens, or whose data arrives, keeps its view (kismet-life-patterns §10.13).
+ * so a page that opens, or whose data arrives, keeps its view.
  */
 export function freshFeatures(layers: readonly FeatureLayer[], held: Map<number, Set<string>>): Feature[] {
   const fresh: Feature[] = [];

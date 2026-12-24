@@ -49,6 +49,22 @@ test('text contrast fails a look whose muted ink is too faint, and names the pai
   assert.equal(ui.textContrast({ ...faint, inkMuted: undefined }).level, 'pass', 'the muted ink falls back to the ink');
 });
 
+test('validateLook answers the text contrast per mode beside the six checks, as advice: ok is unchanged', () => {
+  const look = ui.builtInLook('metal');
+  const faint = { ...look, tokens: { ...look.tokens, color: { ...look.tokens.color, inkMuted: '#A9A9A9' } } };
+  const report = ui.validateLook(faint);
+  assert.equal(report.text?.light?.check, 'text contrast');
+  assert.equal(report.text.light.level, 'fail');
+  assert.match(report.text.light.detail, /muted ink on surface \d\.\d\d:1/);
+  assert.equal(report.text.dark?.level, 'pass', 'the dark mode keeps its own inks');
+  assert.equal(report.ok, true, 'text contrast refuses nothing');
+  assert.equal(report.ok, ui.validateLook(look).ok);
+  assert.ok(!report.light.checks.some(c => c.check === 'text contrast'), 'the six checks stay six');
+  const oneMode = ui.validateLook(ui.builtInLook('clean'));
+  assert.equal(oneMode.text.light.level, 'pass');
+  assert.equal(oneMode.text.dark, undefined);
+});
+
 test("Metal's sheens keep the text at 4.5:1 from the top of a control or bar to its foot", () => {
   const metal = ui.builtInLook('metal');
   for (const [mode, t] of modes(metal)) {

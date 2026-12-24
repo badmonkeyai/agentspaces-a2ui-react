@@ -43,8 +43,8 @@ const INPUTS = {
   'agentspaces-work': join(a2ui, 'src/main/resources/catalogs/agentspaces-work/catalog.json'),
   goldens: join(a2ui, 'src/test/resources/golden/surfaces.json'),
   geoGoldens: join(a2uiGeo, 'src/test/resources/golden/surfaces.json'),
-  // srad/a2ui-remix.md §10.27: the examples kept next to a catalog, for its components with no golden surface (the gallery
-  // and the conformance test draw them; the console's Widget catalog shows them as each component's example)
+  // the examples kept next to a catalog, for its components with no golden surface (the gallery
+  // and the conformance test draw them; a host's catalog page may show them as each component's example)
   widgetsExamples: join(a2ui, 'src/main/resources/catalogs/agentspaces-widgets/examples.json'),
   blocksExamples: join(a2ui, 'src/main/resources/catalogs/agentspaces-blocks/examples.json'),
   look: join(a2ui, 'src/main/resources/catalogs/look-and-feel.schema.json'),
@@ -67,7 +67,7 @@ const sha = s => createHash('sha256').update(s).digest('hex');
 const inputs = Object.fromEntries(Object.entries(INPUTS).map(([k, p]) => [k, read(p)]));
 const catalogs = Object.fromEntries(['agentspaces-viz', 'agentspaces-widgets', 'agentspaces-geo', 'agentspaces-blocks', 'agentspaces-work'].map(k => [k, JSON.parse(inputs[k])]));
 // agentspaces-a2ui's goldens, then agentspaces-a2ui-geo's (the geo catalog's components, srad/agentspaces-geo.md phase 2),
-// then the examples kept next to the catalogs (srad/a2ui-remix.md §10.27)
+// then the examples kept next to the catalogs
 const goldens = { surfaces: [...JSON.parse(inputs.goldens).surfaces, ...JSON.parse(inputs.geoGoldens).surfaces,
   ...JSON.parse(inputs.widgetsExamples).examples, ...JSON.parse(inputs.blocksExamples).examples] };
 {

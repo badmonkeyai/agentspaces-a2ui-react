@@ -4,6 +4,10 @@ What changed in the open React renderer, newest first.
 
 ## Unreleased: 0.8.0
 
+- **`validateLook` answers the text contrast** (2026-12-22). Additive.
+  - Its answer gains `text: { light, dark? }`, the seventh check (`textContrast`, WCAG 2.2 AA) per mode, beside the six. It is advice: `ok` still reads only the six checks, and a look is never refused by it. The new types `LookReport`, `LookColours` and `TextColours` are exported.
+  - New test in `themes`.
+
 - **The `a2ui` fence: a host-drawn screen in an answer** (2026-12-21). Additive.
   - A Chat's `blocks` may name `a2ui`: an agent's A2UI Express block, which the host compiles, checks and draws as a small screen under the answer. The open renderer compiles no model output: with no host renderer registered, the block is a short note ("This answer holds a screen this page cannot show."), never its markup.
   - `Blocks` gains `line` (`BlockLine`: the line's id, who wrote it, and the chat's surface), so a host's block renderer can ask its host about that answer. A person's line is never drawn as Markdown, so it never reaches a block renderer.
@@ -142,7 +146,7 @@ What changed in the open React renderer, newest first.
   - Unchanged and checked: the outbound listener narrows on `callAgentFunction`; `dispose()` runs only after an unmount; 377 tests and the gallery's axe check (no violation, light and dark) pass.
 
 - **A heatmap's values at the edges** (`viz/heatmap.ts`, `viz/ramp.ts`): a grid of only zeros takes the ramp's first step, not its last (the hex layer too); a row whose value is empty or does not read as a number (`null`, `''`, `'n/a'`) adds no value, so a cell with no value is an outline that says no data, never zero, and stays out of the domain; a `count` still counts the row (`test/heatmap.test.mjs`).
-- **Map labels, a fitting layer, hex cards, lists in a table** (kismet-life-patterns §10.13, a walk-through's screenshot check). Generic props; no application words.
+- **Map labels, a fitting layer, hex cards, lists in a table** (a map walk-through's screenshot check). Generic props; no application words.
   - **Labels inside the visible map** (`viz/labels.ts` `layoutLabels`, `visibleArea`): a label is drawn only wholly inside the part of the map the docked windows and the map's controls leave visible; the selected, hovered and picked ones are moved in from an edge (above their point at the foot), never away from a point a window covers.
   - **`GeoMap` layer `labels`** = `{filter?, hideWhileOpen?}`: the filter keeps the labels to the features whose columns equal the value at a path (the row filter's rule); while any window named in `hideWhileOpen` is open, the layer shows only the selected and the hovered feature's label. The features always draw. `GeoFrame.openPages` names the open windows.
   - **`GeoMap` layer `fitNew`**: a feature the layer did not hold at the last drawing fits the view once (`freshFeatures`); the first drawing and a fly the person just asked for move nothing.

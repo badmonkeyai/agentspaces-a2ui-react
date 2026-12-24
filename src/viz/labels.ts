@@ -51,7 +51,7 @@ export function visibleArea(width: number, height: number, insets?: LabelInsets)
 
 /**
  * Lays labels out in the order given (rankLabels first), inside the part of the width by height map the insets leave
- * visible (kismet-life-patterns §10.13: labels ran under the docked windows and off the map's edges): a label not wholly
+ * visible (labels once ran under the docked windows and off the map's edges): a label not wholly
  * inside it, or that overlaps a placed one, is left out; the ones marked always are placed whatever they overlap, and one
  * whose point lies in the visible part is moved into it where its chip would cross an edge (`shift`, px). An always one
  * wholly off the screen is not drawn. Returns the placed keys and the shifts.

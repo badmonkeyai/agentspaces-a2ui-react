@@ -1,4 +1,4 @@
-// kismet-life-patterns §10.13, the walk-through's screenshot check: map labels kept inside the part of the map no window
+// A map walk-through's screenshot check: map labels kept inside the part of the map no window
 // covers and to the features a layer's labels name (hidden while its windows are open), a fitNew layer's new features,
 // the windows a GeoLayout has open, a DataTable's lists capped at five with "+N", its long columns and wrapping row
 // buttons, and a KeyValue item whose value is blank left out.

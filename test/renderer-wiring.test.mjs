@@ -1,5 +1,4 @@
-// srad/a2ui-remix.md §10.40, Phase B part 3 of the adversarial review of 2026-12-15 (reviews/a2ui-remix-adversarial-2026-12-15,
-// r1 items 2 to 6): the renderer's side of what the feed writes and the generator binds. A layout measures its width
+// An adversarial review of 2026-12-15: the renderer's side of what the feed writes and the generator binds. A layout measures its width
 // before any transform (r1 5); a DataTable pages past what the feed sent through <path>Page and its after cursor (r1 2);
 // a view says how old its rows are, or that their source is offline, from <rows>Status (r1 3); a Calendar writes the range
 // it shows, so its binding reads that month (r1 4); and a Stepper reads its fields from the data card's schema (r1 6).

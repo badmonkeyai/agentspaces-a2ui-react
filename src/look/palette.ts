@@ -98,23 +98,35 @@ export function validatePalette(categorical: string[], surface: string, status: 
   return { ok: failures === 0, checks, failures, warnings };
 }
 
-/** Both modes of a look through the validator (the dark mode against the dark surface). */
-export function validateLook(look: { tokens: { color: { surface: string; categorical: string[]; status: Record<string, string> } }; dark?: { color: { surface: string; categorical: string[]; status: Record<string, string> } } }): { light: PaletteReport; dark?: PaletteReport; ok: boolean } {
-  const light = validatePalette(look.tokens.color.categorical, look.tokens.color.surface, Object.values(look.tokens.color.status));
-  const dark = look.dark?.color ? validatePalette(look.dark.color.categorical, look.dark.color.surface, Object.values(look.dark.color.status)) : undefined;
-  return { light, dark, ok: light.ok && (dark?.ok ?? true) };
+/** The colours of one mode that validateLook reads: the palette's, and the text roles when the look names them. */
+export type LookColours = { surface: string; categorical: string[]; status: Record<string, string> } & Partial<Omit<TextColours, 'surface' | 'status'>>;
+
+/** What validateLook answers: the six checks per mode, `ok` over them, and the text contrast per mode as advice. */
+export interface LookReport { light: PaletteReport; dark?: PaletteReport; ok: boolean; text: { light: PaletteCheck; dark?: PaletteCheck } }
+
+/**
+ * Both modes of a look through the validator (the dark mode against the dark surface), and the seventh check, text
+ * contrast, per mode. The text check is advice shown beside the six: it never changes `ok` and refuses nothing.
+ */
+export function validateLook(look: { tokens: { color: LookColours }; dark?: { color?: LookColours } }): LookReport {
+  const l = look.tokens.color;
+  const d = look.dark?.color;
+  const light = validatePalette(l.categorical, l.surface, Object.values(l.status));
+  const dark = d ? validatePalette(d.categorical, d.surface, Object.values(d.status)) : undefined;
+  const text = { light: textContrast(l as TextColours), dark: d ? textContrast(d as TextColours) : undefined };
+  return { light, dark, ok: light.ok && (dark?.ok ?? true), text };
 }
 
 /** The colour roles of one mode that text and controls are drawn with. */
 export interface TextColours { surface: string; ink: string; inkMuted?: string; inkFaint?: string; accent: string; accentInk?: string; bar?: string; panel?: string; field?: string; highlight?: string; highlightInk?: string; info?: string; status: Record<string, string> }
 
 /**
- * The seventh check, text contrast at WCAG 2.2 AA (A2UI Remix themes, 2026-12-15), the same computation as the console's
- * PaletteValidator.textContrast: the ink, the muted ink and the faintest ink on the surface, the bar, the panels and the
- * fields (each the surface when a look names none), the accent on the surface (a link), the accent's ink on the accent
- * (a primary button), a highlight's ink and the ink on the highlight, and the information colour, each at 4.5:1; the
- * status colours on the surface at 3:1 (a graphic, always with a word beside it). Every built-in look passes it in every
- * mode; a look of a tenant's is not refused by it.
+ * The seventh check, text contrast at WCAG 2.2 AA: the ink, the muted ink and the faintest ink on the surface, the
+ * bar, the panels and the fields (each the surface when a look names none), the accent on the surface (a link), the
+ * accent's ink on the accent (a primary button), a highlight's ink and the ink on the highlight, and the information
+ * colour, each at 4.5:1; the status colours on the surface at 3:1 (a graphic, always with a word beside it). Every
+ * built-in look passes it in every mode; a look is never refused by it. A missing ink or accent skips the pairs that
+ * need it.
  */
 export function textContrast(c: TextColours): PaletteCheck {
   const low: string[] = [];

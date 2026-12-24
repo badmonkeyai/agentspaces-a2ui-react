@@ -435,7 +435,7 @@ test('a heatmap cell\'s click flies the map to its place within the cap (GEO-D-0
   }
 });
 
-test('a real click on a hexagon three hex layers draw selects it and dispatches the top layer\'s kind, hex and row (GEO-M-11, kismet-life-patterns §10.12)', { skip, timeout: 120_000 }, async t => {
+test('a real click on a hexagon three hex layers draw selects it and dispatches the top layer\'s kind, hex and row (GEO-M-11)', { skip, timeout: 120_000 }, async t => {
   const b = await browser('geo-hex.jsx', `!!document.querySelector('.as-geomap[data-state="map"], .as-geomap[data-state="fallback"]')`);
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   try {

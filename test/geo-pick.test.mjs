@@ -176,7 +176,7 @@ test('the map fits a change of the pick set the person makes, never a prune the 
   }
 });
 
-test('in a GeoLayout a row action\'s pick keeps to the listed keys, and with dispatch picks every key and asks for the rest (kismet-life-patterns §10.12)', async () => {
+test('in a GeoLayout a row action\'s pick keeps to the listed keys, and with dispatch picks every key and asks for the rest', async () => {
   localStorage.clear();
   const meetups = [{ place: 'The hotel', members: ['Walker 12', 'Walker Z'] }];
   const actions = [];

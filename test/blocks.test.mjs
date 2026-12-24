@@ -156,7 +156,7 @@ test('a block that scrolls sideways is a named group a keyboard reaches; one tha
   }
 });
 
-// srad/a2ui-remix.md RMX-G-09: an a2ui block is a screen its host compiles and checks; the open renderer draws none
+// an a2ui block is a screen its host compiles and checks; the open renderer draws none
 test('an a2ui block where no host draws one is a short note, never its markup', async () => {
   const a = await answer('Here.\n\n' + fence('a2ui', 'root = Text("<b>hi</b>")') + '\n\nAfter.', ['a2ui']);
   assert.match(a.text(), /This answer holds a screen this page cannot show\./);

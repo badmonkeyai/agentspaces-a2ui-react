@@ -94,6 +94,22 @@ test('below 768 px of its width the navigation is a bottom bar; from 768 px it s
   }
 });
 
+test('the same portal widened past 768 px moves its navigation to the top, and back to the foot when narrowed (it re-measures on a resize)', async () => {
+  await ui.loadPortal();
+  await withWidth(375, async () => {
+    const { container, unmount } = await mount(portal());
+    const p = () => container.querySelector('.as-portal');
+    assert.equal(p().dataset.nav, 'bottom', 'drawn at 375 px');
+    for (const [px, nav, width] of [[1280, 'top', 'desktop'], [375, 'bottom', 'mobile'], [768, 'top', 'desktop']]) {
+      Object.defineProperty(window, 'innerWidth', { value: px, configurable: true });
+      await React.act(async () => { window.dispatchEvent(new window.Event('resize')); });
+      assert.equal(p().dataset.nav, nav, 'resized to ' + px + ' px');
+      assert.equal(p().dataset.width, width, 'resized to ' + px + ' px');
+    }
+    await unmount();
+  });
+});
+
 test('the styles live in the chunk and are put on the document once: a bottom bar by container query, safe areas, 44 px targets', async () => {
   await ui.loadPortal();
   const a = await mount(portal());

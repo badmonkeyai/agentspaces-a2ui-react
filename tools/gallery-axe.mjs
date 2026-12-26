@@ -141,6 +141,12 @@ try {
         if (!(await evaluate(`Boolean(document.querySelector('.as-server-pager') && document.querySelector('[data-component="DataTable"] .as-source-status'))`))) errors.push(`layouts ${nav} cases: the server pager or the source status did not show`);
       }
       if (extra === 'portal=1') {
+        // The same URL at a new width is a fragment navigation, so the page is not reloaded: the portal is the one drawn at
+        // the last width, and it re-measures in the page's next rendering update (the resize steps, its ResizeObserver).
+        // On a busy machine that update can come after the read (the 0.8.0 gate, 2026-12-24: nav "bottom" at 1280 px), so
+        // wait for the portal's settled signal: its data-width agrees with the width of its own box.
+        for (let i = 0; i < 25; i++) { if (await evaluate(`(() => { const h = document.querySelector('.as-portal-host'), p = h?.querySelector('.as-portal');
+          return !!(p && h.offsetWidth > 0 && p.dataset.width === (h.offsetWidth < 768 ? 'mobile' : 'desktop')); })()`)) break; await new Promise(r => setTimeout(r, 200)); }
         const drawn = await evaluate(`(() => { const p = document.querySelector('.as-portal'); const m = document.querySelector('.as-portal-head img.as-brand-mark');
           return p ? { nav: p.dataset.nav, hero: !!p.querySelector('.as-portal-hero .bma-surface'), foot: !!p.querySelector('.as-portal-foot .bma-surface'), mark: !!(m && m.complete && m.naturalWidth) } : null; })()`);
         if (!drawn || !drawn.hero || !drawn.foot || !drawn.mark || drawn.nav !== (width < 768 ? 'bottom' : 'top')) errors.push(`layouts portal ${page} ${width}: the portal did not draw whole: ${JSON.stringify(drawn)}`);

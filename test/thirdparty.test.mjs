@@ -102,7 +102,33 @@ test('a component gets a narrow context: the data model and its own actions, no 
   registerComponents('pack-test', { Badge2: define('Badge2', pack.hosts.Badge2) });
   const p = await draw(envelope('s2', [{ id: 'b2', component: 'Badge2', '@catalogId': 'pack-test', label: 'Ctx' }]));
   const host = p.container.querySelector('[data-as-pack="pack-test"]');
-  assert.equal(host.shadowRoot.querySelector('[data-badge="b2"]').dataset.ctx, 'act,componentId,get,set,surfaceId');
+  assert.equal(host.shadowRoot.querySelector('[data-badge="b2"]').dataset.ctx, 'act,componentId,get,set,subscribe,surfaceId');
+  await p.unmount();
+});
+
+test('a component follows a data value through subscribe: another component\'s write reaches it without a redraw of its own', async () => {
+  const pack = tp.definePack({
+    catalog: { catalogId: 'pack-follow', version: '1.0.0', components: {
+      Shown: { ...schema({ label: { type: 'string' } }, ['label']), properties: { component: { const: 'Shown' }, id: { type: 'string' }, label: { type: 'string' } } },
+      Bump: { ...schema({ label: { type: 'string' } }, ['label']), properties: { component: { const: 'Bump' }, id: { type: 'string' }, label: { type: 'string' } } },
+    } },
+    components: {
+      Shown: { render: ({ ctx }) => {
+        const [n, setN] = React.useState(() => ctx.get('/n'));
+        React.useEffect(() => ctx.subscribe('/n', setN), [ctx]);
+        return React.createElement('output', { 'data-shown': '' }, String(n));
+      } },
+      Bump: { render: ({ ctx, props }) => React.createElement('button', { type: 'button', onClick: () => ctx.set('/n', (ctx.get('/n') ?? 0) + 1) }, props.label) },
+    },
+  });
+  const { registerComponents, define } = await import('../dist/index.js');
+  registerComponents('pack-follow', { Shown: define('Shown', pack.hosts.Shown), Bump: define('Bump', pack.hosts.Bump) });
+  const p = await draw([...envelope('s-follow', [{ id: 'a', component: 'Shown', '@catalogId': 'pack-follow', label: 'n' }, { id: 'b', component: 'Bump', '@catalogId': 'pack-follow', label: 'More' }]),
+    { version: '1.0', updateDataModel: { surfaceId: 's-follow', path: '/n', value: 1 } }]);
+  const [shown, bump] = [...p.container.querySelectorAll('[data-as-pack="pack-follow"]')].map(h => h.shadowRoot);
+  assert.equal(shown.querySelector('[data-shown]').textContent, '1');
+  await React.act(async () => { bump.querySelector('button').click(); });
+  assert.equal(shown.querySelector('[data-shown]').textContent, '2', 'the write reached the other component');
   await p.unmount();
 });
 

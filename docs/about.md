@@ -2,6 +2,10 @@
 
 Written for: developers who draw A2UI surfaces with this package, and hosts that add their own catalogs.
 
+AgentSpaces is a P2P framework to quickly discover and join P2P networks, where agents, software services, and people share assets, queries, results, and coordinate. The framework helps you build fleets of agents, tie in other software, and coordinate across them with a replicated tuple space, quorum building, and more. Agents post work, claim tasks, publish results, vote on decisions, and recover from each other's failures. There is no broker, no registry, no scheduler, and no server to keep alive. Coordination is peer-to-peer, secured end to end, and replicated across the fleet. AgentSpaces-A2UI-React is the open React renderer for Agent-to-User Interface (A2UI) 1.0 user interfaces and the AgentSpaces catalogs.
+
+This page covers what the renderer draws, which catalogs it reads, and how a host adds its own.
+
 ## What it draws
 
 The catalogs come from [agentspaces-a2ui](https://github.com/badmonkeyai/agentspaces-a2ui), the Java library whose records and `Surfaces` pen an agent writes with. `tools/generate.mjs` reads its `agentspaces-viz` and `agentspaces-widgets` catalogs, its look-and-feel schema, and its golden surfaces, and the build fails when this package's generated files no longer match them.

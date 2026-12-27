@@ -39,7 +39,8 @@ export default pack;
   - space and shape: `--as-space-s`, `--as-space-m`, `--as-radius`.
 
   `tokens` gives each token as a `var()` value for inline styles and SVG paint, so `tokens.accent` is `'var(--as-accent)'`.
-- **A component gets a narrow context** (`PackCtx`). It can read and write the data model (`get`, `set`) and run an action that its catalog declares (`act`). It cannot call the agent, upload files, read files or draw other components.
+- **A component gets a narrow context** (`PackCtx`). It can read and write the data model (`get`, `set`), follow a value as it changes (`subscribe`, which returns the unsubscribe), and run an action that its catalog declares (`act`). It cannot call the agent, upload files, read files or draw other components.
+- **A component draws again only when its own properties change.** A value that another component writes, or that the agent sends after the first draw, reaches it only through `subscribe`. Follow each data path you draw from, in an effect, and unsubscribe when it ends.
 
 ## Registering packs in a host
 

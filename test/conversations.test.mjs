@@ -168,6 +168,46 @@ test('a registered mark names what waits in a conversation beside its title, and
   assert.equal(ui.conversations([...threads, { id: 'ask-2', key: P + 'c-old', from: { kind: 'agent' }, at: at(0.2, 3) }], 'agent-x').find(c => c.id === 'c-old').mark, undefined, 'removed');
 });
 
+test('a mark gets when the list last opened the conversation: what came since marks it, opening it clears the mark, and the browser keeps the time', async () => {
+  sessionStorage.clear();
+  for (const k of Object.keys(localStorage)) if (k.startsWith('as-conversation-opened:')) localStorage.removeItem(k);
+  const seenBy = [];
+  // a host's extra: the conversation has news when the agent's newest later- line is newer than its opened time
+  const off = ui.registerConversationMark((rows, seen) => {
+    seenBy.push(seen);
+    const news = rows.filter(r => String(r.id).startsWith('later-')).at(-1);
+    return news && Date.parse(news.at) > (seen?.opened ?? 0) ? 'new' : null;
+  });
+  const oneArg = ui.registerConversationMark(rows => (rows.some(r => r.id === 'flag-1') ? 'flagged' : null));
+  try {
+    const later = [...threads, { id: 'later-1', key: P + 'c-old', from: { kind: 'agent', name: 'helper' }, text: 'The report is ready.', at: at(0.2, 3) }];
+    assert.equal(ui.conversations(later, 'agent-x').find(c => c.id === 'c-old').mark, 'new', 'never opened: marked');
+    assert.equal(ui.conversations(later, 'agent-x', { 'c-old': Date.parse(at(0.3, 3)) }).find(c => c.id === 'c-old').mark, undefined, 'opened after it: no mark');
+    assert.ok(seenBy.some(s => s.opened === Date.parse(at(0.3, 3))), 'the mark got the opened time');
+    assert.equal(ui.conversations([...threads, { id: 'flag-1', key: P + 'c-new', from: { kind: 'agent' }, at: at(3) }], 'agent-x').find(c => c.id === 'c-new').mark, 'flagged', 'a one-argument mark still names');
+    const marks = container => [...container.querySelectorAll('.as-conversation-item')].filter(b => b.querySelector('.as-conversation-mark')).map(b => b.textContent);
+    const s = await surface({ id: 'chats', component: 'ConversationList', key: 'agent-x' }, { threads: later });
+    assert.equal(s.actions.at(-1).context.conversation, 'c-new', 'the newest is open');
+    assert.deepEqual(marks(s.container).map(t => /What did we spend/.test(t) && /new/.test(t)), [true], 'the other conversation is marked');
+    const old = () => [...s.container.querySelectorAll('.as-conversation-item')].find(b => /What did we spend/.test(b.textContent));
+    await click(old());
+    assert.deepEqual(marks(s.container), [], 'opening it clears the mark');
+    await press(s.container, 'New chat');
+    assert.deepEqual(marks(s.container), [], 'left for another: it stays seen');
+    const kept = JSON.parse(localStorage.getItem('as-conversation-opened:menu/chats:agent-x'));
+    assert.equal(typeof kept['c-old'], 'number', 'the browser keeps when it was opened');
+    await s.unmount();
+    const again = await surface({ id: 'chats', component: 'ConversationList', key: 'agent-x' }, { threads: later });
+    assert.deepEqual(marks(again.container), [], 'after a reload the opened time still holds');
+    await again.unmount();
+    // a newer line came in a conversation that is not open: marked again
+    const news = await surface({ id: 'chats', component: 'ConversationList', key: 'agent-x' },
+      { threads: [...later, { id: 'later-2', key: P + 'c-old', from: { kind: 'agent', name: 'helper' }, text: 'Another one.', at: new Date(Date.now() + 3600e3).toISOString() }] });
+    assert.equal(marks(news.container).length, 1, 'news since it was opened marks it again');
+    await news.unmount();
+  } finally { off(); oneArg(); }
+});
+
 test('a scoped chat draws every row of the chosen conversation as the viewer\'s own', () => {
   const rows = [{ key: P + 'c-1', text: 'mine' }, { key: 'agent-x', text: 'room' }, { key: 'elsewhere', text: 'no' }];
   assert.deepEqual(ui.scopedThread(rows, 'agent-x').map(r => r.text), ['mine', 'room']);

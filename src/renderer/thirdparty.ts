@@ -16,8 +16,8 @@
 //   boundary, and as `tokens`, ready-made var() values for inline styles and SVG paint.
 // - A pack's style sheet is refused if it would reach out (@import, url(), @font-face, :root, html, body, a closing
 //   </style>) or run anything (expression(), javascript:).
-// - A component gets a narrow context: read and write the data model, run an action its catalog declares. It cannot
-//   call the agent, upload, read files or draw other components.
+// - A component gets a narrow context: read, follow and write the data model, run an action its catalog declares. It
+//   cannot call the agent, upload, read files or draw other components.
 //
 // The host decides which packs a page may use and loads each pack's code only when a surface first draws one of its
 // components (registerPack, in ./pack-register: an entry of its own, so a host's start-up carries only the
@@ -57,11 +57,17 @@ export function tokenBridge(): Record<string, string> {
   return Object.fromEntries(Object.entries(PACK_TOKENS).map(([k, [v, fallback]]) => [`--as-${k}`, `var(${v}, ${fallback})`]));
 }
 
-/** What a pack's component may do with its surface: read and write the data model and run an action its catalog declares. */
+/**
+ * What a pack's component may do with its surface: read and write the data model, follow a value as it changes (a
+ * component draws again only when its own properties change, so a value another component writes or the agent sends
+ * later reaches it through subscribe), and run an action its catalog declares.
+ */
 export interface PackCtx {
   readonly surfaceId: string;
   readonly componentId: string;
   get<T = unknown>(path: string | undefined): T | undefined;
+  /** Calls onChange with the value at a pointer each time it changes; returns the unsubscribe. */
+  subscribe(path: string, onChange: (value: unknown) => void): () => void;
   set(path: string, value: unknown): void;
   act(action: unknown, scope?: Record<string, unknown>): Promise<void>;
 }
@@ -213,7 +219,7 @@ export function checkProps(name: string, schema: PackSchema, props: Record<strin
 
 /** The narrow context a pack's component gets from the renderer's. */
 function narrow(ctx: Ctx): PackCtx {
-  return Object.freeze({ surfaceId: ctx.surfaceId, componentId: ctx.componentId, get: ctx.get.bind(ctx), set: ctx.set.bind(ctx), act: ctx.act.bind(ctx) }) as PackCtx;
+  return Object.freeze({ surfaceId: ctx.surfaceId, componentId: ctx.componentId, get: ctx.get.bind(ctx), subscribe: ctx.subscribe.bind(ctx), set: ctx.set.bind(ctx), act: ctx.act.bind(ctx) }) as PackCtx;
 }
 
 /** Draws its children in a shadow root of its own element, which carries the token bridge. */

@@ -1,6 +1,6 @@
 # @agentspaces/a2ui-react
 
-**The open React renderer of the AgentSpaces A2UI catalogs**, from Bad Monkey AI. It draws [A2UI](https://a2ui.org) 1.0 surfaces over the basic catalog, the two open catalogs of [agentspaces-a2ui](https://github.com/badmonkeyai/agentspaces-a2ui), `agentspaces-viz` and `agentspaces-widgets`, and the geospatial catalog of [agentspaces-a2ui-geo](https://github.com/badmonkeyai/agentspaces-a2ui-geo), `agentspaces-geo`: charts, tables, maps, a chat, a file tree, and the frame of a page (a title bar, menus, and panel splits). It also ships the split and the tree as custom elements for a page without React. It is for web developers who draw the surfaces their agents write.
+**The open React renderer of the AgentSpaces A2UI catalogs.** AgentSpaces is Bad Monkey AI's open-source peer-to-peer coordination framework for AI agents and services, and this package draws the pages its agents write for people. It draws [A2UI](https://a2ui.org) 1.0 surfaces over the basic catalog, the two open catalogs of [agentspaces-a2ui](https://github.com/badmonkeyai/agentspaces-a2ui), `agentspaces-viz` and `agentspaces-widgets`, and the geospatial catalog of [agentspaces-a2ui-geo](https://github.com/badmonkeyai/agentspaces-a2ui-geo), `agentspaces-geo`: charts, tables, maps, a chat, a file tree, and the frame of a page (a title bar, menus, and panel splits). It also ships the split and the tree as custom elements for a page without React. It is for web developers who draw the surfaces their agents write.
 
 ## Quick start: draw a title bar over a split
 
@@ -60,11 +60,11 @@ npx esbuild page.js --bundle --format=esm --splitting --outdir=out --external:ma
 
 ## What it is
 
-- `Surfaces`: the renderer of a list of envelopes over the A2UI basic catalog, `agentspaces-viz`, `agentspaces-widgets`, `agentspaces-work`, `agentspaces-blocks` and `agentspaces-geo`. Actions go to `onAction`. An action that calls one of the agent's functions (A2UI 1.0's `callAgentFunction`) goes to `onFunctionCall`, its answer arrives among the envelopes, and a call with no answer in time is reported. `registerComponents` and `registerAlias` let a host add its own catalogs. `appendEnvelope(log, envelope)` keeps the log a page feeds it: a data write replaces the earlier writes it covers, so a page open for hours keeps what it draws.
-- The frame, the layouts and the shell: `TitleBar`, `Menu` and `Split` (the WAI-ARIA Menu Button, Menu and Window Splitter patterns) and `CommandPalette` on Ctrl or Cmd and K. `Pages` draws a Publish's `navigation` and `layout`: `split` (whole surfaces in panes), `conversation` (a chat beside its areas), `workspace` (a menu, a chat and a details region), `geo` (a map with docked windows) and `portal` (a centred, branded page for visitors with a hero, pages, a footer and a bottom bar on a phone); these load on first use (`loadLayouts`, `loadPortal`). `Shell` composes a page from a `nav` (`tabs`, `rail`, `topbar` or `bottom-bar`, with the look's brand when it asks), a page's own layout (`GridLayout` or `MasterDetailLayout`), overlays, and URL state (`useUrlState`), so a link opens the same page, filter and selection.
-- The work catalog, `agentspaces-work`: `Stepper` for guided intake, `Board` (cards in lanes, moved from a menu, the keyboard or a drag), `Calendar` (month, week, day, agenda, and by resource), `RichEditor`, which stores sanitized CommonMark with tables, never HTML, and `FlowCanvas`, typed nodes joined by edges between matching ports, stored as plain `{nodes, edges}`. Every move has a keyboard way. The client functions a component's action may call with no agent in the loop (`CLIENT_FUNCTIONS`: `setValue`, `toggleFilter`, `clearFilters`, `openPage`, `openOverlay`, `closeOverlay`, `copy`, `export` and `sequence`); nothing in a design runs as script.
-- The application and geospatial components: `Chat` (progress, safe Markdown answers, attachment and citation chips, retry, stop, feedback), `FileTree` (the WAI-ARIA Tree View keyboard, badges, upload, a context menu), `FilePreview` (text, Markdown, CSV, PNG, JPEG, and PDF in a sandboxed frame), and `agentspaces-geo`'s `GeoMap`, `FeatureCard`, `FeatureSearch`, `Watchbox` and `LayerMenu`, loaded on first use (`loadGeo`); a basemap is a name, and a host adds names with `registerBasemap`.
-- `<agentspaces-split>` and `<agentspaces-tree>` in `./elements`, the look and feel as CSS variables with the built-in looks (`BUILT_IN_LOOKS`: the default, Light, Metal and Clean, each passing the palette checks and `textContrast`; `validateLook` answers the six palette checks per mode with `ok` over them, and `text`, the text contrast per mode, as advice that never changes `ok`), a look's brand (a title, a mark drawn only as an image from its own origin or https, header colours at 4.5:1) and breakpoints (density, type scale and radius below and from 768 px), and `Gallery`, every golden surface with its code.
+- `Surfaces` draws a list of envelopes over the A2UI basic catalog and the AgentSpaces catalogs, and hands each action a person takes to `onAction`.
+- `TitleBar`, `Menu`, `Split`, `CommandPalette`, `Pages` and `Shell` draw the frame of a page and its layouts, from a split of whole surfaces to a branded portal.
+- The work catalog, `agentspaces-work`, gives a person a stepper, a board, a calendar, a rich text editor and a flow canvas, and every move has a keyboard way.
+- The application and geospatial components draw a chat, a file tree, file previews, maps and their windows, and load on first use.
+- `<agentspaces-split>` and `<agentspaces-tree>` serve pages without React, and the built-in looks set colour, type and density through CSS variables. [The package's parts](docs/about.md#the-packages-parts) gives the detail of each.
 
 ## Add it to your build
 
@@ -76,10 +76,11 @@ The peers are React 18 or 19, `@a2ui/react` and `@a2ui/web_core` 0.16.1, `markdo
 
 ## Where to read next
 
-1. **[The A2UI guide](https://www.badmonkey.ai/agentspaces/a2ui-guide.html)**: how an agent draws a page for people through its group, and where this renderer fits.
+1. **[The React renderer in the A2UI guide](https://badmonkey.ai/agentspaces/a2ui-guide.html#react)**: how an agent draws a page for people through its group, and where this renderer fits.
 2. **[agentspaces-a2ui](https://github.com/badmonkeyai/agentspaces-a2ui)**: the Java records and pen, the two open catalogs this package draws, and the golden surfaces and vectors its tests check.
 3. **[The A2UI specification](https://a2ui.org)**: the envelopes and the basic catalog.
-4. **[The documents](docs/README.md)**: everything this README leaves out, one topic per document.
+4. **[The AgentSpaces packages map](https://badmonkey.ai/agentspaces/packages.html)**: every open package on one page, by layer and language, with its guides and repository.
+5. **[The documents](docs/README.md)**: one topic per document.
 
 ## License
 

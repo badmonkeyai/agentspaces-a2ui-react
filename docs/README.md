@@ -1,8 +1,6 @@
 # @agentspaces/a2ui-react documents
 
-Written for: anyone who read the README and wants the rest of the story.
-
-The README is short by design: what this is, the quick start, and how to add it to a build. Everything else lives here, one topic per document.
+This index lists every @agentspaces/a2ui-react document beyond the README, with the reader each one is for and what it holds.
 
 | Document | Written for | What it holds |
 |---|---|---|

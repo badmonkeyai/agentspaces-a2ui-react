@@ -49,7 +49,7 @@ After the WebGL graph's pans, the probe takes the graph's WebGL context away, as
 - **Headless or not:** Chrome runs headless with Metal through ANGLE (`--use-angle=metal --enable-gpu --ignore-gpu-blocklist`). When the renderer it prints is SwiftShader, the numbers measure the CPU, not the GPU. `--headful` opens a real window off the screen instead.
 - **Cleanup:** the probe stops its own Chrome by process id and removes its profile and its page directory, whatever step fails. It runs from any directory.
 
-The reference machine for GEO-Q-20 is an Apple M-series laptop running Chrome.
+The reference machine for the frame-rate probe is an Apple M-series laptop running Chrome.
 
 ## What the tests pin
 
